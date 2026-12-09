@@ -36,7 +36,7 @@ const grade = new ShaderPass({
 composer.addPass(grade);
 const out2d = document.createElement('canvas'); out2d.width = W; out2d.height = H; const ctx = out2d.getContext('2d');
 
-let world, rig, dir, voc;
+let world, rig, dir, voc; const raycaster = new THREE.Raycaster(); const solids = [];
 const R = (window.R = { ready: false });
 const ss = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 (async () => {
@@ -44,6 +44,9 @@ const ss = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x);
   world = await buildWorld(renderer, scene);
   rig = await loadCharacter(null); scene.add(rig.group);
   await texturesReady();
+  scene.updateMatrixWorld(true);
+  scene.traverse((o) => { if (!o.isMesh || o.isSkinnedMesh || o === world.sky) return; const mt = Array.isArray(o.material) ? o.material[0] : o.material; if (mt.transparent || mt.blending === THREE.AdditiveBlending || mt.type === 'MeshBasicMaterial' || mt.alphaTest > 0) return; if (o.isInstancedMesh && (o.count > 1500 || o.geometry.attributes.position.count < 80)) return; solids.push(o); });
+  console.log('camera collision solids', solids.length);
   world.sun.shadow.mapSize.set(SH, SH);
   dir = createDirector(world.groundY, voc);
   console.log('max root speed m/beat', dir.maxSpeed.toFixed(2), 'shots', dir.shots.length);
@@ -55,6 +58,7 @@ function setup(f, ov = {}) {
   if (ov.cam) st.cam = Object.assign(st.cam, ov.cam);
   if (ov.ch) Object.assign(st.c, ov.ch);
   const D = st.D, focus = new THREE.Vector3(D.x, D.y + 1.0, D.z);
+  if (!st.cam.shot.abs) { const o = new THREE.Vector3(D.x, D.y + 1.4, D.z), cp = new THREE.Vector3(...st.cam.pos), dv = cp.clone().sub(o), dist = dv.length(); dv.normalize(); raycaster.set(o, dv); raycaster.far = dist; const hh = raycaster.intersectObjects(solids, false); if (hh.length) { const d = Math.max(1.0, hh[0].distance - 0.4); cp.copy(o).addScaledVector(dv, d); st.cam.pos = [cp.x, cp.y, cp.z]; } }
   camera.fov = st.cam.fov; camera.position.set(...st.cam.pos); camera.up.set(0, 1, 0); camera.lookAt(...st.cam.look); camera.rotateZ(st.cam.roll || 0); camera.updateProjectionMatrix();
   rig.apply(st.c, st.feet, st.root);
   world.update(st.t, focus, camera.position);
