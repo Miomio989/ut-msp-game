@@ -686,8 +686,37 @@ vec3 aces(vec3 x) {
     return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
 }
 
+vec3 sample_fxaa_hdr(sampler2D tex, vec2 uv) {
+    vec2 px = 1.0 / vec2(textureSize(tex, 0));
+    vec3 rgbM  = texture(tex, uv).rgb;
+    vec3 rgbNW = texture(tex, uv + vec2(-px.x, -px.y)).rgb;
+    vec3 rgbNE = texture(tex, uv + vec2( px.x, -px.y)).rgb;
+    vec3 rgbSW = texture(tex, uv + vec2(-px.x,  px.y)).rgb;
+    vec3 rgbSE = texture(tex, uv + vec2( px.x,  px.y)).rgb;
+    vec3 lumaW = vec3(0.299, 0.587, 0.114);
+    float lM  = dot(rgbM,  lumaW);
+    float lNW = dot(rgbNW, lumaW);
+    float lNE = dot(rgbNE, lumaW);
+    float lSW = dot(rgbSW, lumaW);
+    float lSE = dot(rgbSE, lumaW);
+    float lMin = min(lM, min(min(lNW, lNE), min(lSW, lSE)));
+    float lMax = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
+    float contrast = lMax - lMin;
+    if (contrast < max(0.05, lMax * 0.12)) return rgbM;
+    vec2 dir;
+    dir.x = -((lNW + lNE) - (lSW + lSE));
+    dir.y =  ((lNW + lSW) - (lNE + lSE));
+    float dirReduce = max((lNW + lNE + lSW + lSE) * 0.03125, 0.0078125);
+    float rcpDirMin = 1.0 / (min(abs(dir.x), abs(dir.y)) + dirReduce);
+    dir = clamp(dir * rcpDirMin, vec2(-4.0), vec2(4.0)) * px;
+    vec3 rgbA = 0.5 * (texture(tex, uv + dir * (1.0/3.0 - 0.5)).rgb + texture(tex, uv + dir * (2.0/3.0 - 0.5)).rgb);
+    vec3 rgbB = rgbA * 0.5 + 0.25 * (texture(tex, uv + dir * -0.5).rgb + texture(tex, uv + dir * 0.5).rgb);
+    float lB = dot(rgbB, lumaW);
+    return (lB < lMin || lB > lMax) ? rgbA : rgbB;
+}
+
 void main() {
-    vec3 hdr = texture(u_hdr, v_uv).rgb;
+    vec3 hdr = sample_fxaa_hdr(u_hdr, v_uv);
     vec3 bloom = texture(u_bloom, v_uv).rgb;
     vec3 col = hdr + bloom * 0.28;
 
@@ -791,7 +820,7 @@ class EtherealRenderer:
 
     def __init__(self, width=1280, height=720, meiko_dir='/tmp/assets/meiko',
                  tex_dir='/tmp/workspace/ut-msp-game/dev-resources/ethereal-day/textures',
-                 msaa=4):
+                 msaa=0, shadow_size=1024):
         self.W = width
         self.H = height
         self.meiko_dir = meiko_dir
@@ -802,23 +831,27 @@ class EtherealRenderer:
         self.ctx.blend_func = (moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA)
 
         # Framebuffers
-        self.shadow_size = 2048
+        self.shadow_size = shadow_size
         self.shadow_depth = self.ctx.depth_texture((self.shadow_size, self.shadow_size))
         self.shadow_depth.filter = (moderngl.LINEAR, moderngl.LINEAR)
         self.shadow_depth.repeat_x = False
         self.shadow_depth.repeat_y = False
         self.shadow_fbo = self.ctx.framebuffer(depth_attachment=self.shadow_depth)
 
-        # HDR MSAA framebuffer + resolved HDR texture
-        self.hdr_msaa_col = self.ctx.renderbuffer((width, height), components=4, samples=msaa, dtype='f2')
-        self.hdr_msaa_dep = self.ctx.depth_renderbuffer((width, height), samples=msaa)
-        self.hdr_msaa_fbo = self.ctx.framebuffer(color_attachments=[self.hdr_msaa_col], depth_attachment=self.hdr_msaa_dep)
-
+        self.msaa = msaa
         self.hdr_tex = self.ctx.texture((width, height), 4, dtype='f2')
         self.hdr_tex.filter = (moderngl.LINEAR, moderngl.LINEAR)
         self.hdr_tex.repeat_x = False
         self.hdr_tex.repeat_y = False
-        self.hdr_resolve_fbo = self.ctx.framebuffer(color_attachments=[self.hdr_tex])
+        if msaa > 0:
+            self.hdr_msaa_col = self.ctx.renderbuffer((width, height), components=4, samples=msaa, dtype='f2')
+            self.hdr_msaa_dep = self.ctx.depth_renderbuffer((width, height), samples=msaa)
+            self.hdr_msaa_fbo = self.ctx.framebuffer(color_attachments=[self.hdr_msaa_col], depth_attachment=self.hdr_msaa_dep)
+            self.hdr_resolve_fbo = self.ctx.framebuffer(color_attachments=[self.hdr_tex])
+        else:
+            self.hdr_dep = self.ctx.depth_renderbuffer((width, height), samples=0)
+            self.hdr_msaa_fbo = self.ctx.framebuffer(color_attachments=[self.hdr_tex], depth_attachment=self.hdr_dep)
+            self.hdr_resolve_fbo = None
 
         # Quarter-res Bloom ping-pong FBOs
         bw, bh = width // 4, height // 4
@@ -1311,7 +1344,7 @@ class EtherealRenderer:
         # ---------------------------------------------------------------------
         # PASS 3: Resolve MSAA HDR -> Dual-Pass Gaussian Bloom
         # ---------------------------------------------------------------------
-        self.ctx.copy_framebuffer(self.hdr_resolve_fbo, self.hdr_msaa_fbo)
+        if self.hdr_resolve_fbo is not None: self.ctx.copy_framebuffer(self.hdr_resolve_fbo, self.hdr_msaa_fbo)
         self.ctx.disable(moderngl.DEPTH_TEST)
         self.ctx.disable(moderngl.BLEND)
 
@@ -1387,9 +1420,9 @@ def render_world_previews():
     os.makedirs(preview_dir, exist_ok=True)
 
     # 1. Hero Vista Shot: MEIKO on Royal Vista Overlook framing the Pink Crystal Palace & Mirror's Edge cityscape!
-    bm1, _ = compute_bone_matrices(r.model, rots, trans, make_root_mat(0.0, 0.90, 17.5, yaw_deg=180.0))
+    bm1, _ = compute_bone_matrices(r.model, rots, trans, make_root_mat(0.0, 0.90, 20.0, yaw_deg=180.0))
     t0 = time.time()
-    img1 = r.render_frame((0.9, 2.20, 13.6), (0.0, 2.55, 28.0), 48.0, bm1, (0.0, 0.90, 17.5),
+    img1 = r.render_frame((0.9, 2.20, 16.2), (0.0, 2.55, 30.0), 48.0, bm1, (0.0, 0.90, 20.0),
                           time_sec=5.0, beat_pulse=0.6, energy=0.85, blush_alpha=0.22, title_alpha=0.0)
     dt = time.time() - t0
     print(f"720p Full HDR+Shadow+4xMSAA+Bloom render time: {dt*1000:.1f} ms")

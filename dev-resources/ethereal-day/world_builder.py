@@ -639,9 +639,9 @@ def build_stage_and_city():
         sh = (st + 1) * 0.12
         sx_c = 9.83 + st * 0.66
         mb.add_box('plaza_marble', (sx_c, sh * 0.5 - 0.15, 0.5), (0.72, sh + 0.30, 11.6), uv_scale=0.2)
-        mb.add_box('glow_cyan', (sx_c - 0.34, sh - 0.01, 0.5), (0.05, 0.03, 11.4), uv_scale=0.5)
+        mb.add_box('glow_cyan', (sx_c - 0.365, sh + 0.008, 0.5), (0.032, 0.025, 11.4), uv_scale=0.5)
     # Terrace main white marble deck at y = 0.36
-    mb.add_box('plaza_marble', (17.0, 0.36 - 1.0, 0.8), (11.5, 2.0, 16.8), uv_scale=0.16)
+    mb.add_box('plaza_marble', (17.4, 0.36 - 1.0, 0.8), (11.8, 2.0, 16.8), uv_scale=0.16)
     mb.add_box('glow_pink', (22.7, 0.34, 0.8), (0.12, 0.08, 16.8), uv_scale=0.5)
     # Glass balustrade along east & south outer edges of Crystal Garden
     mb.add_box('glass_rail', (22.5, 0.90, 0.8), (0.10, 1.02, 16.4), uv_scale=0.25)
@@ -658,8 +658,8 @@ def build_stage_and_city():
     for i_w, (wx, wy, wz, sc, sak) in enumerate([
         (-13.8, 0.0, -7.8, 1.15, True),
         (-13.5, 0.0,  8.6, 1.12, True),
-        (-11.2, 0.90, 16.2, 1.05, False),
-        ( 11.2, 0.90, 16.2, 1.08, True),
+        (-10.2, 0.90, 16.5, 1.05, False),
+        ( 10.2, 0.90, 16.5, 1.08, True),
     ]):
         mb.add_cylinder('white_ceramic', (wx, wy - 0.1, wz), 1.5, 1.35, 0.55, segs=12)
         mb.add_torus_ring('glow_cyan', (wx, wy + 0.46, wz), 1.38, 0.045, segs_u=20, segs_v=6)
@@ -673,26 +673,26 @@ def build_stage_and_city():
         sh = (st + 1) * 0.15
         sz_c = 9.5 + (st + 0.5) * (4.0 / 6.0)
         mb.add_box('plaza_marble', (0.0, sh * 0.5 - 0.25, sz_c), (11.8, sh + 0.50, 0.72), uv_scale=0.18)
-        mb.add_box('glow_pink' if st % 2 == 0 else 'glow_cyan', (0.0, sh - 0.015, sz_c - 0.34), (11.4, 0.03, 0.045), uv_scale=0.5)
+        mb.add_box('glow_pink' if st % 2 == 0 else 'glow_cyan', (0.0, sh + 0.008, sz_c - 0.365), (11.4, 0.025, 0.032), uv_scale=0.5)
     # Sculpted curved staircase cheek walls with glowing light fins
     for sx in (-6.15, 6.15):
         mb.add_box('white_ceramic', (sx, 0.65, 11.5), (0.65, 1.45, 4.4), uv_scale=0.25)
         mb.add_box('glow_pink', (sx, 1.40, 11.5), (0.14, 0.06, 4.2), uv_scale=0.5)
 
-    # Grand Royal Vista Semi-Circular Overlook Deck (y = 0.90)
-    mb.add_box('plaza_marble', (0.0, 0.90 - 1.1, 17.0), (19.0, 2.2, 7.2), uv_scale=0.16)
-    mb.add_cylinder('plaza_marble', (0.0, 0.90 - 2.2, 18.0), 9.6, 9.6, 2.2, segs=32, cap_top=True, cap_bot=True, uv_rep_u=8.0, uv_rep_v=0.4)
-    # Inlaid glowing rose-gold vista crescent on the Overlook floor
-    mb.add_torus_ring('glow_pink', (0.0, 0.92, 18.0), 7.8, 0.07, segs_u=48, segs_v=8)
-    mb.add_torus_ring('glow_gold', (0.0, 0.92, 18.0), 5.6, 0.055, segs_u=48, segs_v=8)
-    # Transparent glass cliffside safety railing curving along the panoramic front edge (z = 18..27.4)
+    # Grand Royal Vista Semi-Circular Overlook Deck (starts strictly at z = 13.5 -> 6 marble steps 100% open!)
+    mb.add_box('plaza_marble', (0.0, 0.90 - 1.1, 17.25), (17.2, 2.2, 7.5), uv_scale=0.16)
+    mb.add_cylinder('plaza_marble', (0.0, 0.90 - 2.2, 21.0), 8.6, 8.6, 2.2, segs=32, cap_top=True, cap_bot=True, uv_rep_u=8.0, uv_rep_v=0.4)
+    # Inlaid glowing rose-gold vista crescent rings centered on the Overlook dance area (z = 20.5)
+    mb.add_torus_ring('glow_pink', (0.0, 0.92, 20.5), 6.4, 0.065, segs_u=48, segs_v=8)
+    mb.add_torus_ring('glow_gold', (0.0, 0.92, 20.5), 4.6, 0.050, segs_u=48, segs_v=8)
+    # Transparent glass cliffside safety railing curving along the panoramic front edge (z = 21.0..29.4)
     for k in range(18):
-        a0 = math.radians(-78 + k * (156.0 / 18.0))
-        a1 = math.radians(-78 + (k + 1) * (156.0 / 18.0))
+        a0 = math.radians(-82 + k * (164.0 / 18.0))
+        a1 = math.radians(-82 + (k + 1) * (164.0 / 18.0))
         am = 0.5 * (a0 + a1)
-        rr = 9.35
+        rr = 8.42
         seg_len = rr * (a1 - a0)
-        gx, gz = math.sin(am) * rr, 18.0 + math.cos(am) * rr
+        gx, gz = math.sin(am) * rr, 21.0 + math.cos(am) * rr
         mb.add_box('glass_rail', (gx, 1.44, gz), (seg_len, 0.98, 0.09), rot_y=-am, uv_scale=0.3)
         mb.add_box('white_ceramic', (gx, 1.95, gz), (seg_len + 0.04, 0.08, 0.16), rot_y=-am, uv_scale=0.4)
 
@@ -701,9 +701,9 @@ def build_stage_and_city():
         pts, rads = [], []
         for s_i in range(12):
             t = s_i / 11.0
-            ax = side * (9.2 - 3.6 * math.sin(t * math.pi * 0.72) + 1.8 * t)
+            ax = side * (8.8 - 3.4 * math.sin(t * math.pi * 0.72) + 1.8 * t)
             ay = 0.90 + 13.5 * (t ** 0.85)
-            az = 19.5 + 4.8 * math.sin(t * math.pi * 0.65)
+            az = 21.5 + 4.8 * math.sin(t * math.pi * 0.65)
             pts.append((ax, ay, az))
             rads.append(0.58 * (1.0 - 0.68 * t))
         mb.add_tube_path('white_ceramic', pts, rads, segs=10)
