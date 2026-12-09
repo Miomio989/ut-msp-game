@@ -3,6 +3,9 @@
 v0.00.00.00.1:
 - ...
 
+v0.00.00.01.0 (Ethereal Day music video, work in progress):
+- Started "Ethereal Day" CG music video pipeline: custom multi-threaded C renderer, XPS importer for meiko (214-bone skinned rig, face/lip/eyelid bones), audio analysis (143.5 BPM, vocal stem separation, formant-based viseme data). Sources in dev-resources/ethereal-day, dev previews in visual-preview.
+
 ---
 
 [The work guidelines are crucial; study them thoroughly before even considering starting any work or project-related reasoning.] **[工作指南至關重要；在考慮開始任何工作或專案相關推理之前，請先徹底研讀。]**
