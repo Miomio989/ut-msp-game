@@ -99,23 +99,23 @@ static void bin_tris(RT*r,int ntot,int mode){
 static void raster_tile(RT*r,int tx,int ty,const SV*S){
   int t=ty*r->TW+tx;int x0=tx*TS,y0=ty*TS,x1=MIN(x0+TS,r->W),y1=MIN(y0+TS,r->H);
   for(int k=r->offs[t];k<r->offs[t+1];k++){int ti=r->list[k];const Tri*T=&tris[ti];const SV*A=&S[T->a],*B=&S[T->b],*C=&S[T->c];
-    float ax=A->sx,ay=A->sy,bx=B->sx,by=B->sy,cx=C->sx,cy=C->sy;float area=(bx-ax)*(cy-ay)-(cx-ax)*(by-ay);if(fabsf(area)<1e-8f)continue;float inv=1.f/area;
+    double ax=A->sx,ay=A->sy,bx=B->sx,by=B->sy,cx=C->sx,cy=C->sy;double area=(bx-ax)*(cy-ay)-(cx-ax)*(by-ay);if(fabs(area)<1e-8)continue;double inv=1.0/area;
     int ix0=MAX(x0,(int)floorf(MIN(ax,MIN(bx,cx)))),ix1=MIN(x1-1,(int)ceilf(MAX(ax,MAX(bx,cx))));
     int iy0=MAX(y0,(int)floorf(MIN(ay,MIN(by,cy)))),iy1=MIN(y1-1,(int)ceilf(MAX(ay,MAX(by,cy))));
     float*m=mats[T->mat];int at=((int)m[M_FLAGS])&F_ATEST;int t0=(int)m[M_T0];
     float lod=0;if(at&&t0>=0){
       const VW*pa=&vw[T->a],*pb=&vw[T->b],*pc=&vw[T->c];float ua=fabsf((pb->uv[0]-pa->uv[0])*(pc->uv[1]-pa->uv[1])-(pc->uv[0]-pa->uv[0])*(pb->uv[1]-pa->uv[1]));
-      float tw=(float)texs[t0].w*texs[t0].h;float sa=fabsf(area);lod=sa>0?0.5f*log2f(MAX(ua*tw/sa,1e-6f)):0;lod=MAX(0,lod-0.5f);}
-    for(int y=iy0;y<=iy1;y++){float py=y+0.5f;for(int x=ix0;x<=ix1;x++){float px=x+0.5f;
-      float w0=((bx-px)*(cy-py)-(cx-px)*(by-py))*inv,w1=((cx-px)*(ay-py)-(ax-px)*(cy-py))*inv,w2=1.f-w0-w1;
-      if(w0<0||w1<0||w2<0)continue;float iw=w0*A->iw+w1*B->iw+w2*C->iw;size_t idx=(size_t)y*r->W+x;if(iw<=r->depth[idx])continue;
-      if(at&&t0>=0){float q0,q1,q2;if(r->ortho){q0=w0;q1=w1;q2=w2;}else{q0=w0*A->iw;q1=w1*B->iw;q2=w2*C->iw;float s=q0+q1+q2;if(s<=0)continue;s=1.f/s;q0*=s;q1*=s;q2*=s;}
+      float tw=(float)texs[t0].w*texs[t0].h;float sa=(float)fabs(area);lod=sa>0?0.5f*log2f(MAX(ua*tw/sa,1e-6f)):0;lod=MAX(0,lod-0.5f);}
+    for(int y=iy0;y<=iy1;y++){double py=y+0.5;for(int x=ix0;x<=ix1;x++){double px=x+0.5;
+      double w0=((bx-px)*(cy-py)-(cx-px)*(by-py))*inv,w1=((cx-px)*(ay-py)-(ax-px)*(cy-py))*inv,w2=1.0-w0-w1;
+      if(!(w0>=0&&w1>=0&&w2>=0))continue;float iw=(float)(w0*A->iw+w1*B->iw+w2*C->iw);size_t idx=(size_t)y*r->W+x;if(iw<=r->depth[idx])continue;
+      if(at&&t0>=0){float q0,q1,q2;if(r->ortho){q0=(float)w0;q1=(float)w1;q2=(float)w2;}else{q0=(float)(w0*A->iw);q1=(float)(w1*B->iw);q2=(float)(w2*C->iw);float s=q0+q1+q2;if(s<=0)continue;s=1.f/s;q0*=s;q1*=s;q2*=s;}
         const VW*pa=&vw[T->a],*pb=&vw[T->b],*pc=&vw[T->c];float u=q0*pa->uv[0]+q1*pb->uv[0]+q2*pc->uv[0],v=q0*pa->uv[1]+q1*pb->uv[1]+q2*pc->uv[1];float al;sample_nearest_a(t0,u,v,lod,&al);if(al<m[M_AREF])continue;}
       r->depth[idx]=iw;r->tid[idx]=ti;}}}
 }
 
 typedef struct{float cam[3],fwd[3],up[3],fov,focus,dof,sun[3],suncol[3],amb[3],gnd[3],expo,bloom,satur,vig,fade,grain,time,fog,shc[3],shr,rim,contrast,tint[3];int nspr;}Frame;
-static Frame F;static float camr[3],camu[3],tanh_,aspect;static int W2,H2;
+static float sky_yaw=0;static int dbg_nospec=0,dbg_norefl=0,dbg_nofog=0,dbg_norim=0,dbg_nosh=0;static Frame F;static float camr[3],camu[3],tanh_,aspect;static int W2,H2;
 static float sun_lx[3],sun_ly[3];static RT rtm,rts;static int SMS=2048;static float*shadow_depth;
 
 static inline float dot3(const float*a,const float*b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
@@ -125,13 +125,13 @@ static inline float hash2(int x,int y){uint32_t h=(uint32_t)x*374761393u+(uint32
 
 static void sky_color(const float*rd,float*o){
   if(sky_tex<0){o[0]=.5f;o[1]=.7f;o[2]=1;return;}
-  float u=atan2f(rd[2],rd[0])/(2*3.14159265f)+0.5f,v=acosf(clampf(rd[1],-1,1))/3.14159265f;float c[4];
+  float u=(atan2f(rd[2],rd[0])-sky_yaw)/(2*3.14159265f)+0.5f,v=acosf(clampf(rd[1],-1,1))/3.14159265f;float c[4];
   const Tex*t=&texs[sky_tex];int l=MIN(1,t->nm-1);fetch(t,l,u,v,1,c);o[0]=c[0];o[1]=c[1];o[2]=c[2];
-  float sd=sat(dot3(rd,F.sun));float g=powf(sd,600.f)*60.f+powf(sd,40.f)*0.9f+powf(sd,6.f)*0.12f;
+  float sd=sat(dot3(rd,F.sun));float g=powf(sd,900.f)*8.f+powf(sd,60.f)*0.35f+powf(sd,6.f)*0.07f;
   o[0]+=g*F.suncol[0]*0.35f;o[1]+=g*F.suncol[1]*0.33f;o[2]+=g*F.suncol[2]*0.28f;
 }
 static inline void sky_env(const float*rd,float*o){
-  float u=atan2f(rd[2],rd[0])/(2*3.14159265f)+0.5f,v=acosf(clampf(rd[1],-1,1))/3.14159265f;float c[4];
+  float u=(atan2f(rd[2],rd[0])-sky_yaw)/(2*3.14159265f)+0.5f,v=acosf(clampf(rd[1],-1,1))/3.14159265f;float c[4];
   const Tex*t=&texs[sky_tex];int l=MIN(4,t->nm-1);fetch(t,l,u,v,1,c);o[0]=c[0];o[1]=c[1];o[2]=c[2];}
 
 static float shadow_at(const float*p,const float*n){
@@ -146,12 +146,12 @@ static float shadow_at(const float*p,const float*n){
   return acc*(1.f/8.f);
 }
 
-#define BARY(PX,PY,q0,q1,q2) {float w0_=((B->sx-(PX))*(C->sy-(PY))-(C->sx-(PX))*(B->sy-(PY)))*inv,w1_=((C->sx-(PX))*(A->sy-(PY))-(A->sx-(PX))*(C->sy-(PY)))*inv,w2_=1.f-w0_-w1_;\
-     q0=w0_*A->iw;q1=w1_*B->iw;q2=w2_*C->iw;float s_=q0+q1+q2;s_=1.f/s_;q0*=s_;q1*=s_;q2*=s_;}
+#define BARY(PX,PY,q0,q1,q2) {double w0_=(((double)B->sx-(PX))*((double)C->sy-(PY))-((double)C->sx-(PX))*((double)B->sy-(PY)))*inv,w1_=(((double)C->sx-(PX))*((double)A->sy-(PY))-((double)A->sx-(PX))*((double)C->sy-(PY)))*inv,w2_=1.0-w0_-w1_;\
+     double a_=w0_*A->iw,b_=w1_*B->iw,c_=w2_*C->iw;double s_=1.0/(a_+b_+c_);q0=(float)(a_*s_);q1=(float)(b_*s_);q2=(float)(c_*s_);}
 static void shade_tri(int ti,float px,float py,float*o,float*al,const float*eye){
   const Tri*T=&tris[ti];const SV*A=&sv[T->a],*B=&sv[T->b],*C=&sv[T->c];const VW*pa=&vw[T->a],*pb=&vw[T->b],*pc=&vw[T->c];float*m=mats[T->mat];int fl=(int)m[M_FLAGS];
-  float area=(B->sx-A->sx)*(C->sy-A->sy)-(C->sx-A->sx)*(B->sy-A->sy);float inv=1.f/area;
-  float b0,b1,b2;BARY(px,py,b0,b1,b2)
+  double area=((double)B->sx-A->sx)*((double)C->sy-A->sy)-((double)C->sx-A->sx)*((double)B->sy-A->sy);double inv=1.0/area;
+  float b0,b1,b2;BARY((double)px,(double)py,b0,b1,b2)
   float P[3],N[3],uv[2],vc4[4];
   for(int k=0;k<3;k++){P[k]=b0*pa->p[k]+b1*pb->p[k]+b2*pc->p[k];N[k]=b0*pa->n[k]+b1*pb->n[k]+b2*pc->n[k];}
   for(int k=0;k<2;k++)uv[k]=b0*pa->uv[k]+b1*pb->uv[k]+b2*pc->uv[k];
@@ -161,8 +161,8 @@ static void shade_tri(int ti,float px,float py,float*o,float*al,const float*eye)
   float e1[3]={pb->p[0]-pa->p[0],pb->p[1]-pa->p[1],pb->p[2]-pa->p[2]},e2[3]={pc->p[0]-pa->p[0],pc->p[1]-pa->p[1],pc->p[2]-pa->p[2]},ng[3];cross3(e1,e2,ng);
   if(dot3(ng,V)<0){N[0]=-N[0];N[1]=-N[1];N[2]=-N[2];}
   float lod=0;int t0=(int)m[M_T0];float texres=1;
-  float ux,uy,vx_,vy_;{float q0,q1,q2;BARY(px+1.f,py,q0,q1,q2)ux=q0*pa->uv[0]+q1*pb->uv[0]+q2*pc->uv[0];vx_=q0*pa->uv[1]+q1*pb->uv[1]+q2*pc->uv[1];
-    BARY(px,py+1.f,q0,q1,q2)uy=q0*pa->uv[0]+q1*pb->uv[0]+q2*pc->uv[0];vy_=q0*pa->uv[1]+q1*pb->uv[1]+q2*pc->uv[1];}
+  float ux,uy,vx_,vy_;{float q0,q1,q2;BARY((double)px+1.0,(double)py,q0,q1,q2)ux=q0*pa->uv[0]+q1*pb->uv[0]+q2*pc->uv[0];vx_=q0*pa->uv[1]+q1*pb->uv[1]+q2*pc->uv[1];
+    BARY((double)px,(double)py+1.0,q0,q1,q2)uy=q0*pa->uv[0]+q1*pb->uv[0]+q2*pc->uv[0];vy_=q0*pa->uv[1]+q1*pb->uv[1]+q2*pc->uv[1];}
   float dux=ux-uv[0],dvx=vx_-uv[1],duy=uy-uv[0],dvy=vy_-uv[1];
   if(t0>=0)texres=(float)MAX(texs[t0].w,texs[t0].h);
   {float l1=sqrtf(dux*dux+dvx*dvx),l2=sqrtf(duy*duy+dvy*dvy);float lm=MAX(l1,l2),ln=MIN(l1,l2);float l=sqrtf(lm*MAX(ln,lm*0.25f))*texres;lod=l>1e-6f?log2f(l)-0.35f:0;}
@@ -179,7 +179,7 @@ static void shade_tri(int ti,float px,float py,float*o,float*al,const float*eye)
   *al=alpha;float col[3];
   if(fl&F_UNLIT){for(int k=0;k<3;k++)col[k]=alb[k]+emis[k];}
   else{
-    float sh=1.f;if(!(fl&F_NORECV))sh=shadow_at(P,N);
+    float sh=1.f;if(!(fl&F_NORECV)&&!dbg_nosh)sh=shadow_at(P,N);
     float ndl=dot3(N,F.sun);float wrap=m[M_WRAP];float dif=sat((ndl+wrap)/(1.f+wrap));
     float toon=m[M_TOON];if(toon>0){float s=smooth(0.0f,0.42f,ndl*0.5f+0.5f-0.18f);dif=lerpf(dif,dif*0.55f+s*0.45f,toon);}
     float lit=dif*sh;float hemi=N[1]*0.5f+0.5f;float ambc[3];for(int k=0;k<3;k++)ambc[k]=lerpf(F.gnd[k],F.amb[k],hemi)*ao;
@@ -187,14 +187,14 @@ static void shade_tri(int ti,float px,float py,float*o,float*al,const float*eye)
     if(m[M_SSS]>0){float t=powf(sat(1.f-fabsf(ndl)*1.6f),2.f)*m[M_SSS]*sh*sat(ndl*2+0.5f);col[0]+=alb[0]*t*0.55f*F.suncol[0];col[1]+=alb[1]*t*0.22f*F.suncol[1];col[2]+=alb[2]*t*0.17f*F.suncol[2];}
     float ndv=sat(dot3(N,V));float fres=powf(1.f-ndv,4.f);
     float H[3]={F.sun[0]+V[0],F.sun[1]+V[1],F.sun[2]+V[2]};norm3(H);
-    if(m[M_SPEC]>0){float gl=m[M_GLOSS];float sp=powf(sat(dot3(N,H)),gl)*(gl+8.f)*(1.f/25.f)*m[M_SPEC]*specmask*sat(ndl*3)*sh;for(int k=0;k<3;k++)col[k]+=sp*F.suncol[k];}
-    if(m[M_REFL]>0){float R[3];float d=2.f*dot3(N,V);for(int k=0;k<3;k++)R[k]=N[k]*d-V[k];float ev[3];sky_env(R,ev);
+    if(m[M_SPEC]>0&&!dbg_nospec){float gl=m[M_GLOSS];float sp=powf(sat(dot3(N,H)),gl)*(gl+8.f)*(1.f/25.f)*m[M_SPEC]*specmask*sat(ndl*3)*sh;for(int k=0;k<3;k++)col[k]+=sp*F.suncol[k];}
+    if(m[M_REFL]>0&&!dbg_norefl){float R[3];float d=2.f*dot3(N,V);for(int k=0;k<3;k++)R[k]=N[k]*d-V[k];float ev[3];sky_env(R,ev);
       float rf=m[M_REFL]*(0.15f+0.85f*fres)*specmask;if(R[1]<0)rf*=0.5f;rf=sat(rf);for(int k=0;k<3;k++)col[k]=lerpf(col[k],ev[k]*1.15f,rf);}
-    if(m[M_RIM]>0){float rm=(m[M_RIM]+F.rim)*powf(1.f-ndv,2.6f)*sat(0.35f+N[1]*0.4f-ndl*0.35f);
+    if(m[M_RIM]>0&&!dbg_norim){float rm=(m[M_RIM]+F.rim)*powf(1.f-ndv,2.6f)*sat(0.35f+N[1]*0.4f-ndl*0.35f);
       col[0]+=rm*F.amb[0]*0.98f;col[1]+=rm*F.amb[1]*1.26f;col[2]+=rm*F.amb[2]*1.68f;}
     for(int k=0;k<3;k++)col[k]+=emis[k];
   }
-  float fs=m[M_FOG];if(fs>0&&F.fog>0){float dens=F.fog*expf(-MAX(P[1],0.f)*0.0035f)*fs;float tr=expf(-dist*dens);
+  float fs=m[M_FOG];if(fs>0&&F.fog>0&&!dbg_nofog){float dens=F.fog*expf(-MAX(P[1],0.f)*0.0035f)*fs;float tr=expf(-dist*dens);
     float rd[3]={-V[0],-V[1],-V[2]};float hz[3]={rd[0],MAX(rd[1]*0.25f,0.02f),rd[2]};norm3(hz);float fc[3];sky_color(hz,fc);
     float sd=powf(sat(dot3(rd,F.sun)),5.f);fc[0]+=sd*0.12f*F.suncol[0];fc[1]+=sd*0.10f*F.suncol[1];fc[2]+=sd*0.07f*F.suncol[2];
     for(int k=0;k<3;k++)col[k]=lerpf(fc[k],col[k],tr);}
@@ -297,20 +297,20 @@ static void render_scene(void){
   // shading
   #pragma omp parallel for schedule(dynamic,4)
   for(int y=0;y<H2;y++)for(int x=0;x<W2;x++){size_t i=(size_t)y*W2+x;float*o=hdr+i*3;int ti=rtm.tid[i];
-    if(ti<0){float nx=((x+0.5f)/W2*2-1)*tanh_*aspect,ny=(1-(y+0.5f)/H2*2)*tanh_;float rd[3]={F.fwd[0]+camr[0]*nx+camu[0]*ny,F.fwd[1]+camr[1]*nx+camu[1]*ny,F.fwd[2]+camr[2]*nx+camu[2]*ny};norm3(rd);sky_color(rd,o);}
-    else{float a;shade_tri(ti,x+0.5f,y+0.5f,o,&a,F.cam);}}
+    if(ti<0){float nx=((x+0.5f)/W2*2-1)*tanh_*aspect,ny=(1-(y+0.5f)/H2*2)*tanh_;float rd[3]={F.fwd[0]+camr[0]*nx+camu[0]*ny,F.fwd[1]+camr[1]*nx+camu[1]*ny,F.fwd[2]+camr[2]*nx+camu[2]*ny};norm3(rd);sky_color(rd,o);if(getenv("DBGNAN")&&o[0]!=o[0]){static int sh=0;if(sh++<3)fprintf(stderr,"SKYNAN x=%d y=%d rd=%g,%g,%g fwd=%g,%g,%g r=%g,%g,%g u=%g,%g,%g tanh=%g asp=%g sun=%g,%g,%g yaw=%g tex=%d\n",x,y,rd[0],rd[1],rd[2],F.fwd[0],F.fwd[1],F.fwd[2],camr[0],camr[1],camr[2],camu[0],camu[1],camu[2],tanh_,aspect,F.sun[0],F.sun[1],F.sun[2],sky_yaw,sky_tex);}}
+    else{float a;shade_tri(ti,x+0.5f,y+0.5f,o,&a,F.cam);if(!(o[0]==o[0]&&o[1]==o[1]&&o[2]==o[2])){o[0]=o[1]=o[2]=0.3f;}}}
   // blended triangles
   bin_tris(&rtm,ntot,2);
   #pragma omp parallel for schedule(dynamic,1)
   for(int t=0;t<rtm.TW*rtm.TH;t++){int tx=t%rtm.TW,ty=t/rtm.TW;int x0=tx*TS,y0=ty*TS,x1=MIN(x0+TS,W2),y1=MIN(y0+TS,H2);
     for(int k=rtm.offs[t];k<rtm.offs[t+1];k++){int ti=rtm.list[k];const Tri*T=&tris[ti];const SV*A=&sv[T->a],*B=&sv[T->b],*C=&sv[T->c];
-      float area=(B->sx-A->sx)*(C->sy-A->sy)-(C->sx-A->sx)*(B->sy-A->sy);float inv=1.f/area;int fl=(int)mats[T->mat][M_FLAGS];
+      double area=((double)B->sx-A->sx)*((double)C->sy-A->sy)-((double)C->sx-A->sx)*((double)B->sy-A->sy);if(!(fabs(area)>1e-6))continue;double inv=1.0/area;int fl=(int)mats[T->mat][M_FLAGS];
       int ix0=MAX(x0,(int)floorf(MIN(A->sx,MIN(B->sx,C->sx)))),ix1=MIN(x1-1,(int)ceilf(MAX(A->sx,MAX(B->sx,C->sx))));
       int iy0=MAX(y0,(int)floorf(MIN(A->sy,MIN(B->sy,C->sy)))),iy1=MIN(y1-1,(int)ceilf(MAX(A->sy,MAX(B->sy,C->sy))));
-      for(int y=iy0;y<=iy1;y++)for(int x=ix0;x<=ix1;x++){float px=x+0.5f,py=y+0.5f;
-        float w0=((B->sx-px)*(C->sy-py)-(C->sx-px)*(B->sy-py))*inv,w1=((C->sx-px)*(A->sy-py)-(A->sx-px)*(C->sy-py))*inv,w2=1.f-w0-w1;if(w0<0||w1<0||w2<0)continue;
-        float iw=w0*A->iw+w1*B->iw+w2*C->iw;size_t idx=(size_t)y*W2+x;if(iw<=rtm.depth[idx])continue;
-        float c[3],al;shade_tri(ti,px,py,c,&al,F.cam);al=sat(al);float*o=hdr+idx*3;
+      for(int y=iy0;y<=iy1;y++)for(int x=ix0;x<=ix1;x++){double px=x+0.5,py=y+0.5;
+        double w0=(((double)B->sx-px)*((double)C->sy-py)-((double)C->sx-px)*((double)B->sy-py))*inv,w1=(((double)C->sx-px)*((double)A->sy-py)-((double)A->sx-px)*((double)C->sy-py))*inv,w2=1.0-w0-w1;if(!(w0>=0&&w1>=0&&w2>=0))continue;
+        float iw=(float)(w0*A->iw+w1*B->iw+w2*C->iw);size_t idx=(size_t)y*W2+x;if(iw<=rtm.depth[idx])continue;
+        float c[3],al;shade_tri(ti,(float)px,(float)py,c,&al,F.cam);if(!(c[0]==c[0]&&c[1]==c[1]&&c[2]==c[2]&&al==al))continue;al=sat(al);float*o=hdr+idx*3;
         if(fl&F_ADD){for(int q=0;q<3;q++)o[q]+=c[q]*al;}else{for(int q=0;q<3;q++)o[q]=lerpf(o[q],c[q],al);}}}}
   // sprites
   if(nsp>0){
@@ -343,7 +343,7 @@ static void downsample(int OW,int OH,float*iwo){
   #pragma omp parallel for schedule(static)
   for(int y=0;y<OH;y++)for(int x=0;x<OW;x++){float x0=x*sx,x1=(x+1)*sx,y0=y*sy,y1=(y+1)*sy;float acc[3]={0,0,0},ws=0;
     for(int yy=(int)floorf(y0);yy<MIN(H2,(int)ceilf(y1));yy++){float wy=MIN(y1,yy+1.f)-MAX(y0,(float)yy);for(int xx=(int)floorf(x0);xx<MIN(W2,(int)ceilf(x1));xx++){float wx=MIN(x1,xx+1.f)-MAX(x0,(float)xx);float w=wx*wy;const float*c=hdr+((size_t)yy*W2+xx)*3;
-        float cl[3];for(int k=0;k<3;k++)cl[k]=MIN(c[k],64.f);for(int k=0;k<3;k++)acc[k]+=cl[k]*w;ws+=w;}}
+        float cl[3];for(int k=0;k<3;k++)cl[k]=(c[k]==c[k])?MIN(c[k],64.f):0.f;for(int k=0;k<3;k++)acc[k]+=cl[k]*w;ws+=w;}}
     float*o=hdr_o+((size_t)y*OW+x)*3;for(int k=0;k<3;k++)o[k]=acc[k]/ws;
     int cx=MIN(W2-1,(int)((x+0.5f)*sx)),cy=MIN(H2-1,(int)((y+0.5f)*sy));iwo[(size_t)y*OW+x]=rtm.depth[(size_t)cy*W2+cx];}
 }
@@ -373,7 +373,7 @@ static void bloom_pass(int W,int H){
   float*prev=dofb;int pw=W,ph=H;
   for(int l=0;l<4;l++){int w=MAX(1,pw/2),h=MAX(1,ph/2);lw[l]=w;lh[l]=h;lv[l]=xmalloc((size_t)w*h*12);
     for(int y=0;y<h;y++)for(int x=0;x<w;x++){float a[3]={0,0,0};for(int q=0;q<4;q++){int xx=MIN(pw-1,2*x+(q&1)),yy=MIN(ph-1,2*y+(q>>1));const float*p=prev+((size_t)yy*pw+xx)*3;
-        if(l==0){for(int k=0;k<3;k++){float v=p[k];float lum=p[0]*0.3f+p[1]*0.6f+p[2]*0.1f;float br=MAX(0.f,lum-0.85f)/MAX(lum,1e-3f);a[k]+=v*br;}}else{for(int k=0;k<3;k++)a[k]+=p[k];}}
+        if(l==0){for(int k=0;k<3;k++){float v=p[k];float lum=p[0]*0.3f+p[1]*0.6f+p[2]*0.1f;float br=MAX(0.f,lum-1.5f)/MAX(lum,1e-3f);a[k]+=MIN(v,12.f)*br;}}else{for(int k=0;k<3;k++)a[k]+=p[k];}}
       float*o=lv[l]+((size_t)y*w+x)*3;for(int k=0;k<3;k++)o[k]=a[k]*0.25f;}
     blur_h(lv[l],tmp,w,h,1.8f);blur_v(tmp,lv[l],w,h,1.8f);prev=lv[l];pw=w;ph=h;}
   float wt[4]={0.30f,0.32f,0.28f,0.22f};
@@ -396,7 +396,7 @@ static void finish(int W,int H,uint8_t*out,int frame){
 int main(int argc,char**argv){
   if(argc<10){fprintf(stderr,"usage: render world tex frames idx f0 f1 OW OH SS\n");return 1;}
   int f0=atoi(argv[5]),f1=atoi(argv[6]),OW=atoi(argv[7]),OH=atoi(argv[8]);float SS=(float)atof(argv[9]);
-  load_tex(argv[2]);load_world(argv[1]);
+  load_tex(argv[2]);load_world(argv[1]);dbg_nospec=getenv("NOSPEC")!=NULL;dbg_norefl=getenv("NOREFL")!=NULL;dbg_nofog=getenv("NOFOG")!=NULL;dbg_norim=getenv("NORIM")!=NULL;dbg_nosh=getenv("NOSH")!=NULL;
   W2=(int)(OW*SS+0.5f);H2=(int)(OH*SS+0.5f);rt_init(&rtm,W2,H2);rt_init(&rts,SMS,SMS);
   hdr=xmalloc((size_t)W2*H2*12);hdr_o=xmalloc((size_t)OW*OH*12);dofb=xmalloc((size_t)OW*OH*12);bloomb=xmalloc((size_t)OW*OH*12);float*iwo=xmalloc((size_t)OW*OH*4);
   uint8_t*out=xmalloc((size_t)OW*OH*3);sprs=NULL;spsc=xmalloc(sizeof(SpS)*4096);
@@ -405,10 +405,16 @@ int main(int argc,char**argv){
   for(int fr=f0;fr<f1;fr++){double t0=omp_get_wtime();
     uint64_t off;fseek(fi,(long)fr*8,SEEK_SET);if(fread(&off,8,1,fi)!=1)die("idx");fseek(ff,(long)off,SEEK_SET);float h[64];if(fread(h,4,64,ff)!=64)die("fhdr");
     memcpy(F.cam,h+0,12);memcpy(F.fwd,h+3,12);memcpy(F.up,h+6,12);F.fov=h[9];F.focus=h[10];F.dof=h[11];memcpy(F.sun,h+12,12);memcpy(F.suncol,h+15,12);memcpy(F.amb,h+18,12);memcpy(F.gnd,h+21,12);
-    F.expo=h[24];F.bloom=h[25];F.satur=h[26];F.vig=h[27];F.fade=h[28];F.grain=h[29];F.time=h[30];F.fog=h[31];memcpy(F.shc,h+32,12);F.shr=h[35];F.rim=h[36];F.contrast=h[37];memcpy(F.tint,h+38,12);F.nspr=(int)h[41];
+    F.expo=h[24];F.bloom=h[25];F.satur=h[26];F.vig=h[27];F.fade=h[28];F.grain=h[29];F.time=h[30];F.fog=h[31];memcpy(F.shc,h+32,12);F.shr=h[35];F.rim=h[36];F.contrast=h[37];memcpy(F.tint,h+38,12);F.nspr=(int)h[41];sky_yaw=h[42];
     if(fread(bones,4,(size_t)nbones*12,ff)!=(size_t)nbones*12)die("bones");
     nsp=MIN(F.nspr,4096);free(sprs);sprs=xmalloc(MAX(nsp,1)*12*4);if(nsp>0&&fread(sprs,4,(size_t)nsp*12,ff)!=(size_t)nsp*12)die("sprites");
-    render_scene();downsample(OW,OH,iwo);dof_pass(OW,OH,iwo);bloom_pass(OW,OH);finish(OW,OH,out,fr);fwrite(out,1,(size_t)OW*OH*3,stdout);
+    if(getenv("NOSPR"))nsp=0; render_scene();
+    if(getenv("DBGNAN")){int nn=0,big=0,shown=0;for(size_t i=0;i<(size_t)W2*H2;i++){float*c=hdr+i*3;int bad=(c[0]!=c[0])||(c[1]!=c[1])||(c[2]!=c[2]);float l=c[0]+c[1]+c[2];if(bad)nn++;else if(l>18.f)big++;
+        if((bad||l>18.f)&&shown<6&&(i%97==0)){int ti=rtm.tid[i];fprintf(stderr,"  px %zu,%zu tid=%d mat=%d val=%g,%g,%g\n",i%W2,i/W2,ti,ti>=0?tris[ti].mat:-1,c[0],c[1],c[2]);shown++;}}
+      fprintf(stderr,"frame %d NaN px=%d  big(finite>6 lum) px=%d\n",fr,nn,big);}
+    if(getenv("DBGHIST")){int cnt[256]={0};int sky=0,tot=0;for(size_t i=0;i<(size_t)W2*H2;i++){float l=hdr[i*3]*0.3f+hdr[i*3+1]*0.6f+hdr[i*3+2]*0.1f;if(!(l<6.f)){tot++;int ti=rtm.tid[i];if(ti<0)sky++;else cnt[MIN(255,tris[ti].mat)]++;}}
+      fprintf(stderr,"frame %d bright(>6) px=%d sky=%d\n",fr,tot,sky);for(int m=0;m<256;m++)if(cnt[m]>50)fprintf(stderr,"  mat %d: %d px  flags=%d emis=%.1f,%.1f,%.1f base=%.2f t0=%d\n",m,cnt[m],(int)mats[m][M_FLAGS],mats[m][M_ER],mats[m][M_EG],mats[m][M_EB],mats[m][M_BR],(int)mats[m][M_T0]);}
+    downsample(OW,OH,iwo);dof_pass(OW,OH,iwo);bloom_pass(OW,OH);if(getenv("NOBLOOM"))memset(bloomb,0,(size_t)OW*OH*12);if(getenv("NODOF")){}finish(OW,OH,out,fr);fwrite(out,1,(size_t)OW*OH*3,stdout);
     fprintf(stderr,"frame %d  %.2fs  extra v%d t%d\n",fr,omp_get_wtime()-t0,extra_v,extra_t);}
   fflush(stdout);return 0;
 }
