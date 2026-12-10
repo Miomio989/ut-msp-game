@@ -18,7 +18,9 @@ def parse_name(n):
 
 def build_character(sc, height=1.62, rim=0.55):
     bones, meshes = pickle.load(open(PKL, 'rb'))
-    names = [b[0] for b in bones]; parent = np.array([b[1] for b in bones]); rest = np.array([b[2] for b in bones], float); rest[:, 0] *= -1
+    import re as _re
+    swap = lambda n: _re.sub(r'\b(left|right)\b', lambda m: 'right' if m.group(1) == 'left' else 'left', n)
+    names = [swap(b[0]) for b in bones]; parent = np.array([b[1] for b in bones]); rest = np.array([b[2] for b in bones], float); rest[:, 2] *= -1
     # height from visible body mesh
     body = [m for m in meshes if 'body' in m['name']][0]; ymax = max(m['V'][:, 1].max() for m in meshes if 'hair' in m['name'] or 'crown' in m['name'] or 'face' in m['name'])
     S = height / ymax; rest *= S
@@ -55,7 +57,7 @@ def build_character(sc, height=1.62, rim=0.55):
         if 'stockings' in stem: kw.update(spec=0.2, rim=rim * 0.7)
         if any(k in stem for k in ('lashes', 'eyebrows', 'folds')): kw.update(spec=0.0, rim=0.0)
         mat = sc.material(f'ch_{stem}_{fl}', diffuse=key + '_d', normal=tn, flags=fl, aref=0.45, **kw)
-        V = m['V'].astype(np.float64).copy(); N = m['N'].astype(np.float64).copy(); V[:, 0] *= -1; N[:, 0] *= -1; V *= S
+        V = m['V'].astype(np.float64).copy(); N = m['N'].astype(np.float64).copy(); V[:, 2] *= -1; N[:, 2] *= -1; V *= S
         BI = np.clip(m['BI'], 0, len(bones) - 1).astype(np.uint16); BW = m['BW'].astype(np.float32); s_ = BW.sum(1, keepdims=True); s_[s_ == 0] = 1; BW = BW / s_
         me.add(V, m['UV'], m['F'], mat, N=N, BI=BI, BW=BW); used.append(rest_name)
     me.skinned = True

@@ -81,15 +81,16 @@ def quad(m, p0, p1, p2, p3, mat, tile=2.0, col=None, ao=1.0, uv=None, N=None):
     return m.add(p, uv, [[0, 1, 2], [0, 2, 3]], mat, N=N, col=col, ao=ao)
 
 def box(m, c, s, mat, tile=2.0, col=None, ao=1.0, bottom=True, top=True, sides=(1, 1, 1, 1)):
-    """axis-aligned (in local frame) box centred c with size s=(sx,sy,sz)."""
+    """axis-aligned (in local frame) box centred c with size s=(sx,sy,sz). ao: scalar or 6-tuple (+z,-z,+x,-x,top,bottom)."""
     x0, y0, z0 = np.array(c) - np.array(s) / 2; x1, y1, z1 = np.array(c) + np.array(s) / 2
+    a = list(ao) if isinstance(ao, (tuple, list)) else [ao] * 6
     A = lambda x, y, z: (x, y, z)
-    if sides[0]: quad(m, A(x0, y0, z1), A(x1, y0, z1), A(x1, y1, z1), A(x0, y1, z1), mat, tile, col, ao)   # +z
-    if sides[1]: quad(m, A(x1, y0, z0), A(x0, y0, z0), A(x0, y1, z0), A(x1, y1, z0), mat, tile, col, ao)   # -z
-    if sides[2]: quad(m, A(x1, y0, z1), A(x1, y0, z0), A(x1, y1, z0), A(x1, y1, z1), mat, tile, col, ao)   # +x
-    if sides[3]: quad(m, A(x0, y0, z0), A(x0, y0, z1), A(x0, y1, z1), A(x0, y1, z0), mat, tile, col, ao)   # -x
-    if top: quad(m, A(x0, y1, z1), A(x1, y1, z1), A(x1, y1, z0), A(x0, y1, z0), mat, tile, col, ao)
-    if bottom: quad(m, A(x0, y0, z0), A(x1, y0, z0), A(x1, y0, z1), A(x0, y0, z1), mat, tile, col, ao)
+    if sides[0]: quad(m, A(x0, y0, z1), A(x1, y0, z1), A(x1, y1, z1), A(x0, y1, z1), mat, tile, col, a[0])
+    if sides[1]: quad(m, A(x1, y0, z0), A(x0, y0, z0), A(x0, y1, z0), A(x1, y1, z0), mat, tile, col, a[1])
+    if sides[2]: quad(m, A(x1, y0, z1), A(x1, y0, z0), A(x1, y1, z0), A(x1, y1, z1), mat, tile, col, a[2])
+    if sides[3]: quad(m, A(x0, y0, z0), A(x0, y0, z1), A(x0, y1, z1), A(x0, y1, z0), mat, tile, col, a[3])
+    if top: quad(m, A(x0, y1, z1), A(x1, y1, z1), A(x1, y1, z0), A(x0, y1, z0), mat, tile, col, a[4])
+    if bottom: quad(m, A(x0, y0, z0), A(x1, y0, z0), A(x1, y0, z1), A(x0, y0, z1), mat, tile, col, a[5])
 
 def grid(m, G, mat, tile=2.0, col=None, ao=1.0, smooth=True, closed_u=False, uvscale=(1, 1), flip=False):
     """parametric surface from point grid G[nu,nv,3]. UV from accumulated arc lengths."""

@@ -320,16 +320,16 @@ static void sky_color(const float *d, int clouds, float *o) {
     if (hv > 0.9965f) { float b = (hv - 0.9965f) * 280.f * stars * sat(h * 4); for (int k = 0; k < 3; k++) o[k] += b; }
   }
   if (clouds && h > 0.004f) {
-    static const float alt[3] = { 1700.f, 3600.f, 8200.f }, scl[3] = { 3400.f, 5600.f, 11000.f };
+    static const float alt[3] = { 1500.f, 3200.f, 7500.f }, scl[3] = { 7000.f, 9500.f, 15000.f };
     float sxz[2] = { sd[0], sd[2] }; float sl = sqrtf(sxz[0]*sxz[0] + sxz[1]*sxz[1]) + 1e-4f; sxz[0] /= sl; sxz[1] /= sl;
     float cov = PRM[P_CLOUDCOV];
     for (int l = 2; l >= 0; l--) {
       float t = (alt[l] - cam[1]) / h; float u = (cam[0] + d[0] * t) / scl[l] + PRM[P_CLOUDOFF] * (0.6f + l * 0.4f) + l * 0.37f, v = (cam[2] + d[2] * t) / scl[l] + PRM[P_CLOUDOFF + 1] * (0.6f + l * 0.4f);
-      float dn = 0.62f * nzs(u, v) + 0.38f * nzs(u * 3.1f + 0.31f, v * 3.1f + 0.17f);
-      float thr = 0.78f - cov * (0.42f - l * 0.05f);
-      float dens = smooth(thr, thr + 0.2f, dn); if (dens < 0.003f) continue;
+      float dn = 0.74f * nzs(u, v) + 0.26f * nzs(u * 3.3f + 0.31f, v * 3.3f + 0.17f);
+      float thr = 0.80f - cov * (0.40f - l * 0.05f);
+      float dens = smooth(thr, thr + 0.26f, dn); if (dens < 0.003f) continue;
       float off = 0.012f * (1.f + (1.f - hh) * 2.f); float u2 = u + sxz[0] * off * (l == 0 ? 1.5f : 1.f), v2 = v + sxz[1] * off * (l == 0 ? 1.5f : 1.f);
-      float dn2 = 0.62f * nzs(u2, v2) + 0.38f * nzs(u2 * 3.1f + 0.31f, v2 * 3.1f + 0.17f);
+      float dn2 = 0.74f * nzs(u2, v2) + 0.26f * nzs(u2 * 3.3f + 0.31f, v2 * 3.3f + 0.17f);
       float lit = sat(0.5f + (dn - dn2) * 9.f); float core = smooth(thr + 0.05f, thr + 0.45f, dn); lit *= 1.f - 0.62f * core; lit = lit * lit * (3.f - 2.f * lit);
       float sun_side = sat(0.35f + 0.65f * (mu * 0.5f + 0.5f)); lit = sat(lit * (0.45f + 0.75f * sun_side) + powf(fmaxf(mu, 0), 10.f) * 0.5f);
       float edge = 1.f - dens; float silver = powf(fmaxf(mu, 0), 5.f) * edge * edge * 1.6f;
@@ -422,7 +422,7 @@ static void shade(int x, int y, const DTri *t, float *out) {
   for (int i = 0; i < NL; i++) {
     const float *lp = LT + i * 8; float d[3] = { lp[0] - s.P[0], lp[1] - s.P[1], lp[2] - s.P[2] }; float d2 = dot3(d, d), r = lp[6]; if (d2 >= r * r) continue;
     float id = 1.f / sqrtf(d2 + 1e-6f); float Ld[3] = { d[0] * id, d[1] * id, d[2] * id };
-    float f = 1.f - d2 / (r * r); float att = f * f / (1.f + 0.35f * d2);
+    float f = 1.f - d2 / (r * r); float att = f * f / (1.f + 0.05f * d2);
     float nl = dot3(N, Ld); float df = (fl & F_SKIN) ? sat((nl + 0.4f) / 1.4f) : fmaxf(nl, 0.f);
     if (fl & F_FOLIAGE) df = fmaxf(nl, 0.f) * 0.8f + fmaxf(-nl, 0.f) * 0.4f;
     float geo = dot3(Ng, Ld); if (geo < -0.05f && !(fl & F_FOLIAGE)) continue;
