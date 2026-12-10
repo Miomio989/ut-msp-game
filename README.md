@@ -11,6 +11,9 @@ v0.00.00.02.0 (Shiny Moon music video, 720p, ~4:01; dark-fantasy palace estate):
 
 ---
 
+v0.00.00.03.0 (Lilium Abyss music video, 720p, ~4:01; dark-fantasy cliff palace at sunset):
+- Delivered the "Lilium Abyss" CG music video (outputs/Lilium Abyss): a single continuous estate — cliff garden with lily pond and stone bench, gothic bridge over the abyss, ivory palace with rose window and twin spires, candle-lit nave with a long table, roof terrace at sunset. Vocal-synced Meiko performance with rose, wand, paper fan, wine bottle/glass, magic-opened doors and curtains; 40+ shot camera direction; new sky suite, SSAO, detail shading and emissive flame/magic geometry. Sources in dev-resources/lilium-abyss, previews in visual-preview/lilium-abyss.
+
 [The work guidelines are crucial; study them thoroughly before even considering starting any work or project-related reasoning.] **[工作指南至關重要；在考慮開始任何工作或專案相關推理之前，請先徹底研讀。]**
 
 **身份：**
