@@ -58,7 +58,7 @@ def mat_setup(W):
     S['glass'] = W.mat(t0=T('glass_lancet_diff.png'), t1=T('glass_lancet_emis.png'), emtex=2, emis=(1.5, 1.15, 0.85), spec=0.4, gloss=70, base=(0.85, 0.85, 0.85), flags=F_NOCAST | F_DOUBLE)
     S['glass_r'] = W.mat(t0=T('glass_rose_diff.png'), t1=T('glass_rose_emis.png'), emtex=2, emis=(1.7, 1.25, 0.95), spec=0.35, gloss=60, flags=F_NOCAST | F_DOUBLE)
     S['slate'] = W.mat(flags=F_DOUBLE, t0=T('slate_diff.png'), t2=T('slate_norm.png'), nms=0.5, spec=0.55, gloss=70, refl=0.12, rim=0.2, wrap=0.25, base=(0.9, 0.95, 1.15))
-    S['grass'] = W.mat(t0=T('grass_diff.png'), t2=T('grass_norm.png'), nms=0.4, spec=0.06, gloss=14, wrap=0.4, base=(1.05, 1.10, 0.98), det=0.55, deta=0.5)
+    S['grass'] = W.mat(t0=T('grass_diff.png'), t2=T('grass_norm.png'), nms=0.4, spec=0.06, gloss=14, wrap=0.4, base=(1.05, 1.10, 0.98), det=0.35, deta=0.22)
     S['rock'] = W.mat(t0=T('ivory_dark_diff.png'), t2=T('ivory_dark_norm.png'), nms=0.8, spec=0.08, gloss=20, wrap=0.35, base=(0.55, 0.53, 0.52))
     S['bark'] = W.mat(flags=F_DOUBLE, t0=T('wood_diff.png'), t2=T('wood_norm.png'), nms=0.8, spec=0.06, gloss=16, wrap=0.4, base=(1.6, 1.35, 1.15))
     S['leaf'] = W.mat(t0=T('foliage_dark_rgba.png'), flags=F_ATEST | F_DOUBLE, aref=0.42, wrap=0.7, sss=0.9, spec=0.08, gloss=20, rim=-0.2, base=(0.9, 1.0, 0.9))

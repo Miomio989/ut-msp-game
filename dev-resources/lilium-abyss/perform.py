@@ -407,7 +407,7 @@ def make_cam(i):
     elif kind == 'bench_wide':
         cam = c + np.array([0.35, 1.25, -2.5]); tg = c + np.array([0, 1.02, 0.1]); fov = 0.48
     elif kind == 'bench_cu':
-        cam = c + np.array([0.30, 1.32, -2.05]); tg = c + np.array([0, 1.18, 0.05]); fov = 0.36; dk = 12
+        cam = c + np.array([0.28, 1.16, -2.15]); tg = c + np.array([0, 1.00, 0.05]); fov = 0.38; dk = 12
     elif kind == 'bench_profile':
         cam = c + np.array([2.3, 1.25, -1.4]); tg = c + np.array([0, 1.05, 0]); fov = 0.5; dk = 7
     elif kind == 'garden_orbit':
@@ -433,9 +433,9 @@ def make_cam(i):
     elif kind == 'interior_walk':
         cam = c + np.array([-4.0, 1.6, 3.2]); tg = c + np.array([0, 1.2, 0]); fov = 0.6
     elif kind == 'interior_wide':
-        cam = np.array([152, 13.0, 10.0]); tg = np.array([200, 17, 0]); fov = 0.66
+        cam = np.array([150, 14.5, 11.0]); tg = np.array([202, 17, 0]); fov = 0.64
     elif kind == 'table_cu':
-        cam = np.array([184.8, 10.1, 2.2]); tg = np.array([186.0, 9.5, 0.0]); fov = 0.52; dk = 7
+        cam = np.array([184.6, 11.7, 4.8]); tg = np.array([186.0, 9.6, 0.0]); fov = 0.5; dk = 7
     elif kind == 'curtain_cu':
         cam = np.array([206, 12.0, 2.0]); tg = np.array([214.5, 18, 0]); fov = 0.5; dk = 6
     elif kind == 'roof_wide':
@@ -538,25 +538,26 @@ def run(emit=None, outdir='/tmp/work/out', suffix=''):
         # character key / fill / rim
         fw = unit(TGT[i] - cam); rt = unit(np.cross(fw, [0, 1, 0])); up = np.cross(rt, fw)
         key_p = cam + rt * 0.35 + up * 0.15 + fw * 0.6
-        lights.append([key_p[0], key_p[1], key_p[2], 6.5 if indoor else 4.4, 5.2 if indoor else 3.5, 3.8 if indoor else 2.6, 5.5, 0])
+        lights.append([key_p[0], key_p[1], key_p[2], 13.0 if indoor else 9.0, 10.5 if indoor else 7.2, 7.6 if indoor else 5.4, 5.5, 0])
         fill_p = cam - rt * 0.7 + up * 0.2 + fw * 0.4
-        lights.append([fill_p[0], fill_p[1], fill_p[2], 0.45, 0.6, 1.0, 6.0, 0])
+        lights.append([fill_p[0], fill_p[1], fill_p[2], 1.0, 1.4, 2.2, 6.0, 0])
         rim_p = root - fdir(YAW[i]) * 1.2 + np.array([0, 1.9, 0])
-        lights.append([rim_p[0], rim_p[1], rim_p[2], 4.5, 2.8, 1.8, 3.6, 0])
+        lights.append([rim_p[0], rim_p[1], rim_p[2], 7.0, 4.4, 2.8, 3.6, 0])
+        if indoor: lights.append([185.0, 14.5, 0.0, 26.0, 18.0, 10.0, 15.0, 0])
         fade = float(ss(t, 0.0, 1.0) * (1 - ss(t, 239.0, 241.0)))
         focus = float(np.linalg.norm(cam - (root + np.array([0, 1.2, 0]))))
         w1 = min(sp['warm'], 1.0); w2 = max(sp['warm'] - 1.0, 0.0)
         sun_col = np.array([1.55, 1.12, 0.80]) * (1 - w1) + np.array([1.85, 1.05, 0.52]) * w1
         sun_col = sun_col * (1 - w2) + np.array([1.95, 0.62, 0.28]) * w2
-        amb = np.array([0.11, 0.14, 0.24]) * (1 - 0.35 * w1) + np.array([0.10, 0.06, 0.10]) * (w1 * 0.5 + w2 * 0.3)
-        ambk = np.array([0.85, 0.80, 0.82]) if indoor else np.ones(3)
+        amb = np.array([0.17, 0.21, 0.33]) * (1 - 0.30 * w1) + np.array([0.12, 0.07, 0.11]) * (w1 * 0.5 + w2 * 0.3)
+        ambk = np.array([1.05, 0.98, 1.0]) if indoor else np.ones(3)
         h = np.zeros(64, np.float32)
         fwd = unit(TGT[i] - cam); up = np.array([0, 1.0, 0])
         if ROLL[i]:
             r = np.cross(fwd, up); r /= np.linalg.norm(r); up = up * np.cos(ROLL[i]) + r * np.sin(ROLL[i])
         h[0:3] = cam; h[3:6] = fwd; h[6:9] = up; h[9] = FOV[i]; h[10] = focus; h[11] = DOFK[i]
         h[12:15] = SL.sun_dir_el(sp['el']); h[15:18] = sun_col; h[18:21] = amb; h[21:24] = amb * np.array([1.0, 0.82, 0.78])
-        h[24] = 1.0 if indoor else 0.82; h[25] = 0.42 + 0.08 * w2; h[26] = 1.08; h[27] = 0.24; h[28] = fade; h[29] = 0.010; h[30] = t
+        h[24] = 1.12 if indoor else 0.92; h[25] = 0.42 + 0.08 * w2; h[26] = 1.08; h[27] = 0.24; h[28] = fade; h[29] = 0.010; h[30] = t
         h[31] = 0.0005 if indoor else 0.0020; h[32:35] = [root[0], root[1] + 1.0, root[2]]; h[35] = 26.0 if indoor else 55.0; h[36] = 0.4; h[37] = 1.06; h[38:41] = [1.0 + 0.02 * w1, 1.0, 1.0 - 0.03 * w1]
         h[42] = 0.0; h[43] = min(len(lights), 24); h[44] = sp['skyb']; h[45:48] = ambk; h[48] = S['sky'][sp['skyA']] if sp['skyA'] >= 0 else -1; h[49] = S['sky'][sp['skyB']] if sp['skyB'] >= 0 else -1
         h[50] = 1.0; h[51] = 1.9 if indoor else 0.55; h[52] = S['detail']
