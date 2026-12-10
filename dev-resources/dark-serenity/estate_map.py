@@ -59,8 +59,8 @@ def sunset_state(t_sec: float, dur: float = 241.0) -> dict:
     """
     u = float(np.clip(t_sec / dur, 0.0, 1.0))
     # Sun elevation sinks smoothly from 24 deg -> 1.2 deg right onto the horizon by end
-    elev_deg = 24.0 * ((1.0 - u) ** 1.18) + 1.2
-    azim_deg = 36.0 + 18.0 * u  # Sweeps slightly across the +X/+Z valley horizon
+    elev_deg = 22.0 * ((1.0 - u) ** 1.15) + 1.8
+    azim_deg = 74.0 + 16.0 * u  # Sweeps slightly across the +X/+Z valley horizon
     el = math.radians(elev_deg)
     az = math.radians(azim_deg)
     sun_dir = np.array([

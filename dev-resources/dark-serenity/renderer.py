@@ -131,7 +131,7 @@ void main() {
     float sun_dot = max(dot(rd, normalize(u_sun_dir)), 0.0);
     float mie_wide = pow(sun_dot, 5.0) * 0.55;
     float mie_tight = pow(sun_dot, 36.0) * 1.15;
-    float sun_disc = smoothstep(0.9986, 0.99945, sun_dot) * 4.5;
+    float sun_disc = smoothstep(0.9968, 0.9988, sun_dot) * 5.2;
     sky += u_sun_col * (mie_wide * 0.65 + mie_tight + sun_disc);
 
     // Massive dark-fantasy volumetric layered cloud decks (two altitude layers!)
@@ -288,7 +288,7 @@ float shadow_pcf(vec4 lpos, float ndl) {
     vec3 p = lpos.xyz / lpos.w * 0.5 + 0.5;
     if (p.x < 0.01 || p.x > 0.99 || p.y < 0.01 || p.y > 0.99 || p.z > 0.995) return 1.0;
     float bias = max(0.0012 * (1.0 - ndl), 0.00045);
-    vec2 ts = 1.0 / vec2(1024.0);
+    vec2 ts = 1.0 / vec2(768.0);
     float s = texture(u_shadow, vec3(p.xy, p.z - bias)) * 0.4;
     s += texture(u_shadow, vec3(p.xy + vec2( 1.2,  0.6) * ts, p.z - bias)) * 0.15;
     s += texture(u_shadow, vec3(p.xy + vec2(-1.2, -0.6) * ts, p.z - bias)) * 0.15;
@@ -477,7 +477,7 @@ float shadow_pcf(vec4 lpos, float ndl) {
     vec3 p = lpos.xyz / lpos.w * 0.5 + 0.5;
     if (p.x < 0.01 || p.x > 0.99 || p.y < 0.01 || p.y > 0.99 || p.z > 0.995) return 1.0;
     float bias = max(0.0014 * (1.0 - ndl), 0.0005);
-    vec2 ts = 1.0 / vec2(1024.0);
+    vec2 ts = 1.0 / vec2(768.0);
     float s = texture(u_shadow, vec3(p.xy, p.z - bias)) * 0.4;
     s += texture(u_shadow, vec3(p.xy + vec2( 1.2,  0.6) * ts, p.z - bias)) * 0.15;
     s += texture(u_shadow, vec3(p.xy + vec2(-1.2, -0.6) * ts, p.z - bias)) * 0.15;
@@ -739,7 +739,7 @@ class DarkSerenityRenderer:
         self.prog_post = self.ctx.program(vertex_shader=QUAD_VERT, fragment_shader=POST_FRAG)
 
         # Framebuffers: Shadow (2048), Main HDR (W x H), Bloom1 (W/4 x H/4), Bloom2 (W/8 x H/8), Final (W x H)
-        self.sh_depth = self.ctx.depth_texture((1024, 1024))
+        self.sh_depth = self.ctx.depth_texture((768, 768))
         self.sh_depth.compare_func = "<="
         self.sh_depth.filter = (moderngl.LINEAR, moderngl.LINEAR)
         self.sh_depth.repeat_x = False; self.sh_depth.repeat_y = False
@@ -834,7 +834,7 @@ class DarkSerenityRenderer:
                              col=(0.95,0.90,0.88), r=0.92, m=0.0),
             "oak_foliage": dict(diff=td("oak_foliage_rgba.png"), col=(1.0,0.96,0.96), r=0.82, m=0.0, cut=1),
             "rose_bush": dict(diff=td("rose_bush_rgba.png"), col=(1.05,0.96,0.96), r=0.72, m=0.0, cut=1),
-            "paper_fan": dict(diff=td("paper_fan_rgba.png"), col=(1.15,1.05,1.0), r=0.55, m=0.12, cut=1),
+            "paper_fan": dict(diff=td("paper_fan_rgba.png"), col=(1.25,1.15,1.08), r=0.45, m=0.18, cut=1, ecol=(0.14, 0.05, 0.04)),
             "dark_iron": dict(col=(0.08,0.08,0.11), r=0.36, m=0.78),
             "dark_roof": dict(diff=td("gothic_stone_wall_diff.png"), norm=td("gothic_stone_wall_norm.png"),
                               col=(0.32,0.34,0.48), r=0.48, m=0.22),
@@ -842,7 +842,7 @@ class DarkSerenityRenderer:
             "candle_wax": dict(col=(0.92,0.86,0.74), r=0.62, m=0.0, ecol=(0.12, 0.06, 0.02)),
             "crystal_glass": dict(col=(0.78,0.85,0.96), r=0.08, m=0.18, ecol=(0.14, 0.14, 0.18)),
             "wine_bottle": dict(col=(0.04,0.09,0.05), r=0.10, m=0.12),
-            "crimson_wine": dict(col=(0.45,0.02,0.06), r=0.08, m=0.05, ecol=(0.14, 0.01, 0.02)),
+            "crimson_wine": dict(col=(0.58,0.03,0.09), r=0.07, m=0.10, ecol=(0.24, 0.02, 0.04)),
             "crimson_rose": dict(col=(0.68,0.04,0.11), r=0.45, m=0.0, ecol=(0.10, 0.01, 0.02)),
             "rose_stem": dict(col=(0.06,0.22,0.09), r=0.65, m=0.0),
             "rose_leaf": dict(col=(0.05,0.20,0.08), r=0.55, m=0.0),
@@ -1059,7 +1059,7 @@ class DarkSerenityRenderer:
 
         # ==================== PASS 1: 2048x2048 SHADOW MAP ====================
         self.fbo_shadow.use()
-        self.ctx.viewport = (0, 0, 1024, 1024)
+        self.ctx.viewport = (0, 0, 768, 768)
         self.ctx.clear(depth=1.0)
         self.ctx.enable(moderngl.DEPTH_TEST)
         self.ctx.disable(moderngl.BLEND)

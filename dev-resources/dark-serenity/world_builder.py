@@ -711,14 +711,14 @@ def build_dynamic_props():
 
     # 7. Crystal Wine Glass (goblet filled with ruby wine, origin at base y=0, stem grip y=0.14)
     mb = MeshBatch()
-    mb.add_lathe("crystal_glass", 0.0, 0.0, 0.0, [
-        (0.005, 0.0), (0.062, 0.0), (0.058, 0.015), (0.014, 0.035),
-        (0.012, 0.18), (0.025, 0.20), (0.072, 0.27), (0.078, 0.34), (0.064, 0.41), (0.058, 0.41)
+    mb.add_lathe("gold_filigree", 0.0, 0.0, 0.0, [
+        (0.005, 0.0), (0.058, 0.0), (0.054, 0.014), (0.013, 0.032),
+        (0.011, 0.17), (0.028, 0.19), (0.062, 0.23), (0.068, 0.26)
     ], segs=16)
-    # Ruby red wine inside goblet bowl!
-    mb.add_lathe("crimson_wine", 0.0, 0.22, 0.0, [
-        (0.010, 0.0), (0.064, 0.05), (0.070, 0.11), (0.005, 0.11)
-    ], segs=14)
+    mb.add_lathe("crimson_wine", 0.0, 0.24, 0.0, [
+        (0.058, 0.0), (0.072, 0.07), (0.064, 0.14), (0.004, 0.14)
+    ], segs=16)
+    mb.add_lathe("gold_filigree", 0.0, 0.38, 0.0, [(0.063, 0.0), (0.067, 0.015), (0.062, 0.025)], segs=16)
     props["wine_glass"] = mb.finalize()
 
     return props
@@ -801,6 +801,9 @@ def build_world(force=False):
     mb.add_box("courtyard_marble", 0.0, -0.35, 3.5, 56.0, 0.70, 26.5, uv_scale=0.14)
     # North river retaining cliff wall beneath courtyard edge (z = 16.5)
     mb.add_box("gothic_stone", 0.0, -3.5, 16.8, 180.0, 7.0, 2.5, uv_scale=0.12)
+    # Misty dark valley plateau extending East & North beneath palace cliffs
+    mb.add_box("gothic_stone", 110.0, -4.5, -55.0, 175.0, 6.0, 145.0, uv_scale=0.05)
+    mb.add_box("gothic_stone", -110.0, -4.5, -55.0, 175.0, 6.0, 145.0, uv_scale=0.05)
     # Flanking courtyard balustrades overlooking the misty river gorge
     add_balustrade_run(mb, -27.5, 16.2, -5.2, 16.2, 0.0, 0.0, height=1.40, spacing=1.45)
     add_balustrade_run(mb, +5.2, 16.2, +27.5, 16.2, 0.0, 0.0, height=1.40, spacing=1.45)
@@ -1071,9 +1074,9 @@ def build_world(force=False):
     mb.add_box("palace_facade", -98.0, 22.0, -122.0, 28.0, 36.0, 18.0, uv_scale=0.06)
 
     # 2. Distant Grand Cathedral Fortress on East-South cliff (silhouetted directly against the setting sun!)
-    add_palace_tower(mb, +122.0, 6.0, +72.0, radius=11.0, height=58.0, spire_h=38.0, has_windows=True)
-    add_palace_tower(mb, +104.0, 6.0, +86.0, radius=7.5, height=44.0, spire_h=26.0, has_windows=True)
-    mb.add_box("palace_facade", +113.0, 20.0, +79.0, 24.0, 32.0, 16.0, uv_scale=0.06)
+    add_palace_tower(mb, +115.0, 2.0, -48.0, radius=11.0, height=58.0, spire_h=38.0, has_windows=True)
+    add_palace_tower(mb, +126.0, 2.0, -6.0, radius=8.5, height=46.0, spire_h=28.0, has_windows=True)
+    mb.add_box("palace_facade", +118.0, 18.0, -32.0, 24.0, 30.0, 22.0, uv_scale=0.06)
 
     # 3. Distant Monumental Gothic Aqueduct spanning the western misty valley (x = -76, z = +10 .. +88)
     for k in range(6):
@@ -1093,7 +1096,7 @@ def build_world(force=False):
     for i in range(n_az + 1):
         a = 2.0 * math.pi * (i % n_az) / n_az
         # Dramatic craggy silhouettes, slightly lower right in the sun-set saddle (+X/+Z, a~0.75) so sun glows cleanly!
-        sun_dip = 1.0 - 0.45 * math.exp(-((a - 0.78) ** 2) / 0.16)
+        sun_dip = 1.0 - 0.58 * math.exp(-((a - 1.52) ** 2) / 0.14)
         h = (32.0 + 26.0 * math.sin(a * 5.0) ** 2 + 18.0 * math.cos(a * 11.0 + 1.2) ** 2) * sun_dip
         r_peak = 255.0 + 25.0 * math.sin(a * 7.0)
         r_base = 175.0
