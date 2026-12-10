@@ -7,5 +7,5 @@ env = dict(os.environ, GIT_ASKPASS=ask.name, GH_T_X=tok, GIT_USERNAME='x-access-
 def run(*a):
     r = subprocess.run(['git', '-C', '/tmp/repo', '-c', 'credential.helper=', '-c', 'user.name=MBSE CG Artist', '-c', 'user.email=cg@mbse.invalid'] + list(a), env=env, capture_output=True, text=True)
     out = (r.stdout + r.stderr).replace(tok, '***'); return r.returncode, out
-run('add', '-A'); print(run('commit', '-m', msg)[1][-200:])
+run('add', '-A'); print(run('commit', '-m', msg)[1][-120:]); print('pull', run('pull', '--rebase', '--autostash', 'https://github.com/Miomio989/ut-msp-game.git', 'main')[1][-300:])
 rc, out = run('push', 'https://x-access-token:%s@github.com/Miomio989/ut-msp-game.git' % tok, 'HEAD:main'); print('push rc', rc, out[-300:]); os.unlink(ask.name)
