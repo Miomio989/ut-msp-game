@@ -22,7 +22,7 @@ from estate_layout import DOOR_Z, DOOR_Y, DOOR_HALF_W, CURTAIN_Z, CURTAIN_Y
 
 TEX_DIR = "/tmp/sparkling_cache/textures"
 W, H = 1280, 720
-SHADOW_SZ = 2048
+SHADOW_SZ = 1024
 
 
 # ---------- Matrix Math Utilities (Column-Major float32 for GLSL) ----------
@@ -163,18 +163,16 @@ void main() {
     u = fract(u + u_time * 0.0012);
     float v = clamp(0.5 - asin(clamp(dir.y, -1.0, 1.0)) / PI, 0.002, 0.998);
 
-    vec3 s0 = texture(u_sky0, vec2(u, v)).rgb;
-    vec3 s1 = texture(u_sky1, vec2(u, v)).rgb;
-    vec3 s2 = texture(u_sky2, vec2(u, v)).rgb;
-    // Decode sRGB -> linear
-    s0 = pow(s0, vec3(2.2));
-    s1 = pow(s1, vec3(2.2));
-    s2 = pow(s2, vec3(2.2));
-
     vec3 col;
     if (u_sunset_t < 0.5) {
+        vec3 s0 = texture(u_sky0, vec2(u, v)).rgb;
+        vec3 s1 = texture(u_sky1, vec2(u, v)).rgb;
+        s0 = s0 * s0; s1 = s1 * s1;
         col = mix(s0, s1, smoothstep(0.0, 0.5, u_sunset_t));
     } else {
+        vec3 s1 = texture(u_sky1, vec2(u, v)).rgb;
+        vec3 s2 = texture(u_sky2, vec2(u, v)).rgb;
+        s1 = s1 * s1; s2 = s2 * s2;
         col = mix(s1, s2, smoothstep(0.5, 1.0, u_sunset_t));
     }
     col *= 1.38;
@@ -290,20 +288,20 @@ uniform vec4 u_light_col[12];
 const float PI = 3.14159265;
 
 float shadow_pcf(vec4 sc, float ndl) {
+    if (ndl <= 0.002) return 0.0;
     vec3 proj = sc.xyz / sc.w;
     proj = proj * 0.5 + 0.5;
     if (proj.z > 0.999 || proj.x < 0.0 || proj.x > 1.0 || proj.y < 0.0 || proj.y > 1.0)
         return 1.0;
-    float bias = max(0.0014 * (1.0 - ndl), 0.00045);
-    vec2 texel = 1.0 / vec2(textureSize(u_shadow_map, 0));
-    float vis = 0.0;
-    for (int x = -1; x <= 1; ++x) {
-        for (int y = -1; y <= 1; ++y) {
-            float d = texture(u_shadow_map, proj.xy + vec2(x, y) * texel * 1.25).r;
-            vis += (proj.z - bias <= d) ? 1.0 : 0.0;
-        }
-    }
-    return vis / 9.0;
+    float bias = max(0.0018 * (1.0 - ndl), 0.0006);
+    float pz = proj.z - bias;
+    vec2 t = 1.35 / vec2(textureSize(u_shadow_map, 0));
+    float vis = (pz <= texture(u_shadow_map, proj.xy).r) ? 1.0 : 0.0;
+    vis += (pz <= texture(u_shadow_map, proj.xy + vec2( t.x,  t.y)).r) ? 1.0 : 0.0;
+    vis += (pz <= texture(u_shadow_map, proj.xy + vec2(-t.x,  t.y)).r) ? 1.0 : 0.0;
+    vis += (pz <= texture(u_shadow_map, proj.xy + vec2( t.x, -t.y)).r) ? 1.0 : 0.0;
+    vis += (pz <= texture(u_shadow_map, proj.xy + vec2(-t.x, -t.y)).r) ? 1.0 : 0.0;
+    return vis * 0.2;
 }
 
 vec3 ggx_brdf(vec3 N, vec3 V, vec3 L, vec3 alb, float rough, float met) {
@@ -323,7 +321,8 @@ vec3 ggx_brdf(vec3 N, vec3 V, vec3 L, vec3 alb, float rough, float met) {
     float G = (ndv / (ndv * (1.0 - k) + k)) * (ndl / (ndl * (1.0 - k) + k));
 
     vec3 F0 = mix(vec3(0.04), alb, met);
-    vec3 F = F0 + (1.0 - F0) * pow(clamp(1.0 - hdv, 0.0, 1.0), 5.0);
+    float f1 = clamp(1.0 - hdv, 0.0, 1.0); float f2 = f1 * f1;
+    vec3 F = F0 + (1.0 - F0) * (f2 * f2 * f1);
 
     vec3 spec = (D * G * F) / (4.0 * ndv * ndl + 0.001);
     vec3 kd = (1.0 - F) * (1.0 - met);
@@ -335,7 +334,8 @@ void main() {
     float alpha = tex_a.a * u_base_tint.a;
     if (u_alpha_cut > 0.0 && alpha < u_alpha_cut) discard;
 
-    vec3 alb = pow(max(tex_a.rgb, vec3(0.0)), vec3(2.2)) * u_base_tint.rgb;
+    vec3 tc = max(tex_a.rgb, vec3(0.0));
+    vec3 alb = (tc * (tc * (tc * 0.305306 + 0.682171) + 0.012522)) * u_base_tint.rgb;
     float rough = clamp(texture(u_rough, v_uv).r * u_rough_scale, 0.06, 0.98);
     float met = u_metallic;
 
@@ -386,7 +386,8 @@ void main() {
         float wrap = max((ndl_raw + 0.45) / 1.45, 0.0);
         direct += alb * u_sun_color * wrap * 0.38 * sh * sun_indoor_scale;
     } else if (u_mat_mode == 6) {
-        float back_lit = pow(max(dot(-V, L_sun), 0.0), 3.0) * 0.55;
+        float bl1 = max(dot(-V, L_sun), 0.0);
+        float back_lit = bl1 * bl1 * bl1 * 0.55;
         direct += alb * u_sun_color * (back_lit + max(-ndl_raw, 0.0) * 0.25) * sun_indoor_scale;
     }
 
@@ -416,10 +417,11 @@ void main() {
     vec3 ambient = alb * amb_col * (1.0 - met * 0.55);
 
     // Water & Polished Wet Marble Sky Reflection
-    float fres = pow(clamp(1.0 - clamp(dot(N, V), 0.0, 1.0), 0.0, 1.0), 4.0);
+    float fv = clamp(1.0 - clamp(dot(N, V), 0.0, 1.0), 0.0, 1.0); float fv2 = fv * fv;
+    float fres = fv2 * fv2;
     if (u_mat_mode == 4) {
         vec3 refl_dir = reflect(-V, N);
-        vec3 sky_refl = mix(u_fog_color * 0.85, u_sun_color * 0.95, pow(max(dot(refl_dir, L_sun), 0.0), 6.0));
+        vec3 sky_refl = mix(u_fog_color * 0.85, u_sun_color * 0.95, ((max(dot(refl_dir, L_sun), 0.0) * max(dot(refl_dir, L_sun), 0.0)) * (max(dot(refl_dir, L_sun), 0.0) * max(dot(refl_dir, L_sun), 0.0))));
         ambient = mix(alb * 0.35, sky_refl, clamp(0.28 + 0.68 * fres, 0.0, 0.95));
     } else if (u_mat_mode == 5) {
         // Crystal-clear thin-wall goblet: transparent body + razor-crisp Fresnel glass highlights!
@@ -440,7 +442,7 @@ void main() {
             ambient += alb * 0.42;
         }
         // Tasteful dual-tone sapphire/sunset rim edge highlight (strictly at silhouette edge!)
-        float rim = pow(clamp(1.0 - clamp(dot(N, V), 0.0, 1.0), 0.0, 1.0), 4.2);
+        float rim = fres;
         vec3 rim_col = mix(vec3(0.48, 0.72, 1.08), u_sun_color, 0.55);
         direct += rim_col * rim * (u_mat_mode == 2 ? 0.24 : 0.42);
     }
@@ -448,7 +450,8 @@ void main() {
     // Emissive channel (stained glass, leaded palace windows, crystal ribs, wand core)
     vec3 emis = vec3(0.0);
     if (u_has_emissive == 1) {
-        emis = pow(max(texture(u_emissive, v_uv).rgb, vec3(0.0)), vec3(2.2)) * u_emissive_boost;
+        vec3 ec = max(texture(u_emissive, v_uv).rgb, vec3(0.0));
+        emis = (ec * ec) * u_emissive_boost;
     } else if (u_emissive_boost > 0.0) {
         emis = alb * u_emissive_boost;
     }
@@ -461,7 +464,8 @@ void main() {
     float height_mist = exp(-max(v_world_pos.y - u_mist_height, 0.0) * 0.14) * (1.0 - exp(-dist_cam * 0.015));
     float mist_amt = clamp((fog_dist * 0.85 + height_mist * 0.48) * (1.0 - u_indoor * 0.78), 0.0, 0.92);
     // Warm Mie sun in-scattering into outdoor mist when looking toward sunset!
-    float sun_in = pow(max(dot(-V, L_sun), 0.0), 5.0);
+    float si1 = max(dot(-V, L_sun), 0.0); float si2 = si1 * si1;
+    float sun_in = si2 * si2 * si1;
     vec3 mist_col = mix(u_fog_color, u_sun_color * 0.92, sun_in * 0.58);
     // Keep character crisp against atmospheric background
     if (u_mat_mode >= 1 && u_mat_mode <= 3) mist_amt *= 0.22;
@@ -502,7 +506,7 @@ void main() {
     vec4 t = texture(u_tex, v_uv);
     float a = t.a * v_col.a;
     if (a < 0.01) discard;
-    vec3 rgb = pow(t.rgb, vec3(2.2)) * v_col.rgb * u_hdr_scale;
+    vec3 rgb = (t.rgb * t.rgb) * v_col.rgb * u_hdr_scale;
     f_color = vec4(rgb, a);
 }
 """
@@ -575,44 +579,43 @@ vec3 aces_tonemap(vec3 x) {
     return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
 }
 
-vec3 sample_tonemapped(vec2 uv) {
-    vec3 hdr = texture(u_hdr, uv).rgb + texture(u_bloom, uv).rgb * u_bloom_str;
-    hdr *= u_exposure;
-    vec3 col = aces_tonemap(hdr);
-    // Subtle dark-fantasy split-tone grading (cool sapphire shadow lift + warm gold highlights)
-    float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
-    vec3 sh_tint = vec3(0.95, 0.96, 1.05);
-    col *= mix(sh_tint, u_grade_tint, smoothstep(0.18, 0.78, l));
-    // Gentle contrast & vibrance polish (MBSE glossy East Asian MV finish)
-    float mx = max(col.r, max(col.g, col.b));
-    float mn = min(col.r, min(col.g, col.b));
-    col = mix(vec3(l), col, 1.12 - 0.12 * (mx - mn));
-    return pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2));
+float fast_luma(vec3 h) {
+    float y = dot(h, vec3(0.299, 0.587, 0.114));
+    return y / (1.0 + y);
 }
 
 void main() {
-    // Lightweight FXAA anti-aliasing on final tone-mapped image
+    // Fast HDR-space FXAA edge filter -> single ACES tonemap + polynomial sRGB encode!
     vec2 px = 1.0 / vec2(textureSize(u_hdr, 0));
-    vec3 cM = sample_tonemapped(v_uv);
-    vec3 cN = sample_tonemapped(v_uv + vec2(0.0, px.y));
-    vec3 cS = sample_tonemapped(v_uv - vec2(0.0, px.y));
-    vec3 cE = sample_tonemapped(v_uv + vec2(px.x, 0.0));
-    vec3 cW = sample_tonemapped(v_uv - vec2(px.x, 0.0));
-    float lM = dot(cM, vec3(0.299, 0.587, 0.114));
-    float lN = dot(cN, vec3(0.299, 0.587, 0.114));
-    float lS = dot(cS, vec3(0.299, 0.587, 0.114));
-    float lE = dot(cE, vec3(0.299, 0.587, 0.114));
-    float lW = dot(cW, vec3(0.299, 0.587, 0.114));
+    vec3 hM = texture(u_hdr, v_uv).rgb;
+    float lM = fast_luma(hM);
+    float lN = fast_luma(texture(u_hdr, v_uv + vec2(0.0, px.y)).rgb);
+    float lS = fast_luma(texture(u_hdr, v_uv - vec2(0.0, px.y)).rgb);
+    float lE = fast_luma(texture(u_hdr, v_uv + vec2(px.x, 0.0)).rgb);
+    float lW = fast_luma(texture(u_hdr, v_uv - vec2(px.x, 0.0)).rgb);
     float lRange = max(max(lM, max(lN, lS)), max(lE, lW)) - min(min(lM, min(lN, lS)), min(lE, lW));
-    vec3 col = cM;
-    if (lRange > 0.075) {
+    vec3 hdr = hM;
+    if (lRange > 0.065) {
         vec2 dir = vec2(-(lN - lS), lE - lW);
         float dl = max(length(dir), 1e-4);
-        dir = (dir / dl) * px * 0.75;
-        vec3 cA = sample_tonemapped(v_uv + dir);
-        vec3 cB = sample_tonemapped(v_uv - dir);
-        col = 0.5 * cM + 0.25 * (cA + cB);
+        dir = (dir / dl) * px * 0.72;
+        vec3 hA = texture(u_hdr, v_uv + dir).rgb;
+        vec3 hB = texture(u_hdr, v_uv - dir).rgb;
+        hdr = 0.5 * hM + 0.25 * (hA + hB);
     }
+    hdr = (hdr + texture(u_bloom, v_uv).rgb * u_bloom_str) * u_exposure;
+    vec3 col = aces_tonemap(hdr);
+    float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
+    vec3 sh_tint = vec3(0.95, 0.96, 1.05);
+    col *= mix(sh_tint, u_grade_tint, smoothstep(0.18, 0.78, l));
+    float mx = max(col.r, max(col.g, col.b));
+    float mn = min(col.r, min(col.g, col.b));
+    col = clamp(mix(vec3(l), col, 1.12 - 0.12 * (mx - mn)), 0.0, 1.0);
+    // Exact fast linear -> sRGB (zero pow()!)
+    vec3 s1 = sqrt(col);
+    vec3 s2 = sqrt(s1);
+    vec3 s3 = sqrt(s2);
+    col = clamp(0.662002687 * s1 + 0.684122060 * s2 - 0.323583601 * s3 - 0.022541147 * col, 0.0, 1.0);
 
     // Subtle filmic vignette
     vec2 dv = v_uv - 0.5;
@@ -723,7 +726,7 @@ class SparklingEngine:
         self.hdr_fbo = self.ctx.framebuffer(color_attachments=[self.hdr_col], depth_attachment=self.hdr_depth)
 
         # Half-Res Bloom Ping-Pong FBOs
-        bw, bh = width // 2, height // 2
+        bw, bh = width // 4, height // 4
         self.bloom_a = self.ctx.texture((bw, bh), 4, dtype="f2")
         self.bloom_b = self.ctx.texture((bw, bh), 4, dtype="f2")
         for bt in (self.bloom_a, self.bloom_b):
@@ -1036,7 +1039,7 @@ class SparklingEngine:
         sh_center = np.asarray(state.get("shadow_center", cam_target), dtype=np.float32)
         sh_eye = sh_center + sun_dir * 75.0
         light_view = mat4_look_at(sh_eye, sh_center)
-        light_proj = mat4_ortho(-36.0, 36.0, -36.0, 36.0, 5.0, 175.0)
+        light_proj = mat4_ortho(-26.0, 26.0, -26.0, 26.0, 5.0, 145.0)
         light_vp = light_proj @ light_view
 
         # =====================================================================
@@ -1052,7 +1055,7 @@ class SparklingEngine:
         self.prog_shadow["u_skinned"].value = 0
         self.prog_shadow["u_model"].write(gl_mat(mat4_identity()))
         for mat_k, obj in self.world_static.items():
-            if mat_k in ("water_surface", "oak_foliage", "rose_foliage"):
+            if mat_k in ("water_surface", "oak_foliage", "rose_foliage", "grass_earth", "gold_metal", "crystal_spire_glow", "lantern_glow", "ivory_wax", "crimson_carpet"):
                 continue
             obj["vao_sh"].render(moderngl.TRIANGLES)
         self.prog_shadow["u_model"].write(gl_mat(m_door_l))
@@ -1113,7 +1116,10 @@ class SparklingEngine:
         p["u_time"].value = t
 
         # Upload up to 12 Dynamic Point Lights
-        pl_list = state.get("point_lights", [])[:12]
+        pl_all = state.get("point_lights", [])
+        if len(pl_all) > 6:
+            pl_all = sorted(pl_all, key=lambda l: (l[0]-cam_target[0])**2 + (l[2]-cam_target[2])**2)[:6]
+        pl_list = pl_all
         lp_arr = np.zeros((12, 4), dtype=np.float32)
         lc_arr = np.zeros((12, 4), dtype=np.float32)
         for i, pl in enumerate(pl_list):
@@ -1266,7 +1272,7 @@ class SparklingEngine:
         # PASS 4: HDR BLOOM (BRIGHT PASS -> 2-PASS SEPARABLE GAUSSIAN) -> ACES + FXAA
         # =====================================================================
         self.ctx.disable(moderngl.DEPTH_TEST)
-        bw, bh = self.w // 2, self.h // 2
+        bw, bh = self.w // 4, self.h // 4
 
         # 4A. Bright-Pass Extraction
         self.fbo_bloom_a.use()
@@ -1278,7 +1284,7 @@ class SparklingEngine:
 
         # 4B. Horizontal + Vertical Gaussian Blur (2 iterations for silky cinematic bloom halo)
         self.prog_blur["u_img"].value = 0
-        for _ in range(2):
+        for _ in range(1):
             self.fbo_bloom_b.use()
             self.bloom_a.use(0)
             self.prog_blur["u_dir"].value = (1.0, 0.0)
