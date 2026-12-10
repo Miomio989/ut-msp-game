@@ -52,7 +52,7 @@ def make_mats(sc):
         else: M[name] = sc.material(name, **kw)
     mk('stone', T.stone_blocks(1024, rows=10, seed=1, base=(0.33, 0.34, 0.41)), spec=0.15, gloss=16, nstr=1.0)
     mk('stone_d', T.stone_blocks(1024, rows=7, base=(0.27, 0.27, 0.32), seed=2), spec=0.12, gloss=14)
-    mk('marble', T.marble(1024, seed=3, base=(0.62, 0.62, 0.67)), spec=0.9, gloss=140, refl=0.28, nstr=0.5)
+    mk('marble', T.marble(1024, seed=3, base=(0.62, 0.62, 0.67)), spec=0.9, gloss=140, refl=0.22, nstr=0.5, tint=(0.62, 0.58, 0.64))
     mk('check', T.marble(1024, seed=4, checker=4, base=(0.66, 0.66, 0.70)), spec=0.9, gloss=150, refl=0.32, nstr=0.4)
     mk('roof', T.slate_roof(1024), spec=0.4, gloss=45, nstr=1.0, rim=0.15)
     mk('gold', T.gold(256), spec=1.5, gloss=70, refl=0.85, tint=(1.0, 0.85, 0.5))
