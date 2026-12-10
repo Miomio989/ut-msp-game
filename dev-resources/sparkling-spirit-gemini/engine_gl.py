@@ -757,6 +757,7 @@ class SparklingEngine:
         self.tex_sparkle = self._load_tex(os.path.join(TEX_DIR, "sparkle_sprite_rgba.png"), repeat=False)
         self.tex_flame = self._load_tex(os.path.join(TEX_DIR, "flame_sprite_rgba.png"), repeat=False)
         self.tex_mist = self._load_tex(os.path.join(TEX_DIR, "mist_sprite_rgba.png"), repeat=False)
+        self.tex_ribbon = self._load_tex(os.path.join(TEX_DIR, "ribbon_glow_rgba.png"), repeat=False)
 
         # Dynamic VFX streaming VBO (pos3, uv2, rgba4 = 9 floats per vert, max 120k verts)
         self.vfx_vbo = self.ctx.buffer(reserve=120000 * 9 * 4)
@@ -1248,7 +1249,7 @@ class SparklingEngine:
         # 3D. 3D Trailing Arcane Wand Ribbons & Volumetric Sunset God-Ray Shafts
         ribbons = state.get("vfx_ribbons")
         if ribbons is not None and len(ribbons) > 0:
-            draw_vfx_verts(ribbons, self.tex_white, additive=True, hdr_scale=2.2)
+            draw_vfx_verts(ribbons, self.tex_ribbon, additive=True, hdr_scale=2.4)
         shafts = state.get("vfx_shafts")
         if shafts is not None and len(shafts) > 0:
             draw_vfx_verts(shafts, self.tex_mist, additive=True, hdr_scale=1.15)
