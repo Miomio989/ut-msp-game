@@ -100,7 +100,7 @@ def face(t, style, e_boost=1.0):
     if k < len(BLINKS) and BLINKS[k] - t < 0.16: bl = 1 - abs((BLINKS[k] - t) / 0.08 - 1)
     elif k > 0 and t - BLINKS[k - 1] < 0.16: bl = 1 - abs((t - BLINKS[k - 1]) / 0.08 - 1)
     sm_ = 0.4 + (0.3 if style.startswith('chorus') else 0.0) + 0.1 * np.sin(t * 0.7)
-    return dict(jaw=float(jaw), wide=float(wide), round=float(rnd), blink=float(np.clip(bl, 0, 1)), smile=float(sm_ * (1 - 0.5 * jaw)), brow=float(0.35 * e + 0.2 * (style.startswith('chorus'))), inner=0.0), e
+    return dict(jaw=float(min(1.0, jaw * 1.3)), wide=float(wide), round=float(rnd), blink=float(np.clip(bl, 0, 1)), smile=float(sm_ * (1 - 0.5 * jaw)), brow=float(0.35 * e + 0.2 * (style.startswith('chorus'))), inner=0.0), e
 
 # ---------------------------------------------------------------- camera shots
 Sh = lambda t0, t1, mode, a, b, tgt, fov, contact=0.0: dict(t0=t0, t1=t1, mode=mode, a=a, b=b, tgt=tgt, fov=fov, contact=contact)
@@ -317,7 +317,7 @@ class Director:
             if x[7] == 0: amp = 0.45 + 0.9 * dusk
             L.append((x[0], x[1], x[2], x[3] * kf * amp, x[4] * kf * amp, x[5] * kf * amp, x[6], 0)) if False else L.append((x[0], x[1], x[2], x[3] * kf * amp * (1.25 if inside else 1.0), x[4] * kf * amp * (1.25 if inside else 1.0), x[5] * kf * amp * (1.25 if inside else 1.0), x[6], 0))
         for (lx, ly, lz, r_, g_, b_, rad) in info['lights']: L.append((lx, ly, lz, r_, g_, b_, rad, 0))
-        cs = np.array(c['p']); cs3 = np.array([cs[0], c['gy'](*cs), cs[1]]); toc = n3(np.array([cp[0] - cs3[0], 0, cp[2] - cs3[2]])); rightc = np.array([toc[2], 0, -toc[0]]); ik = 0.7 if inside else 0.55
+        cs = np.array(c['p']); cs3 = np.array([cs[0], c['gy'](*cs), cs[1]]); toc = n3(np.array([cp[0] - cs3[0], 0, cp[2] - cs3[2]])); rightc = np.array([toc[2], 0, -toc[0]]); ik = 0.5 if inside else 0.36
         L.append(tuple(cs3 + toc * 2.2 + rightc * -1.6 + [0, 2.4, 0]) + (1.9 * ik, 1.5 * ik, 1.2 * ik, 9.0, 0)); L.append(tuple(cs3 - toc * 1.8 + rightc * 1.8 + [0, 2.2, 0]) + (0.9 * (0.5 + dusk * 0.5) * 1.3, 1.2 * 1.1, 1.9 * 1.2, 9.0, 0))
         wt = info['wand']; magic = 0.0
         for a, b2, pw in CASTS:
