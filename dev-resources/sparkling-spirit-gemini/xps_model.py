@@ -163,6 +163,7 @@ def load_meiko(force=False):
         nrm = np.where(nl > 1e-6, nrm / np.maximum(nl, 1e-6), np.array([0, 1, 0], dtype=np.float32))
         ws = bwgt.sum(axis=1, keepdims=True)
         bwgt = np.where(ws > 1e-6, bwgt / np.maximum(ws, 1e-6), np.array([1, 0, 0, 0], dtype=np.float32))
+        tris = tris[:, [0, 2, 1]].copy()
         tan = compute_tangents(pos, nrm, uv, tris)
 
         y_min = min(y_min, float(pos[:, 1].min()))
