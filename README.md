@@ -6,6 +6,9 @@ v0.00.00.00.1:
 v0.00.00.01.0 (Ethereal Day music video, work in progress; scene, choreography, lip-sync and camera layers added):
 - Started "Ethereal Day" CG music video pipeline: custom multi-threaded C renderer, XPS importer for meiko (214-bone skinned rig, face/lip/eyelid bones), audio analysis (143.5 BPM, vocal stem separation, formant-based viseme data). Sources in dev-resources/ethereal-day-claude (own subfolder; textures reused from dev-resources/ethereal-day), dev previews in visual-preview.
 
+v0.00.00.02.0 (Shiny Moon music video, 720p, ~4:01; dark-fantasy palace estate):
+- Delivered the "Shiny Moon" CG music video (outputs/Shiny Moon): dark-fantasy palace grounds (grove, viaduct bridge, fountain plaza, Gothic palace, candle-lit dining nave, balcony, rooftop terrace, distant citadels, moon and sunset progression), vocal-synced Meiko performance with prop interactions (rose, wand VFX, fan, wine, doors, curtains, candles). Renderer fixes: near-plane clipping streak bug, shadow acne; added point lights, volumetric shafts, sky blending. Sources in dev-resources/shiny-moon, previews in visual-preview.
+
 ---
 
 [The work guidelines are crucial; study them thoroughly before even considering starting any work or project-related reasoning.] **[工作指南至關重要；在考慮開始任何工作或專案相關推理之前，請先徹底研讀。]**
