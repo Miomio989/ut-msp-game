@@ -1,18 +1,7 @@
 **Versions history and changelog:**
 
 v0.00.00.00.1:
-- ...
-
-v0.00.00.01.0 (Ethereal Day music video, work in progress; scene, choreography, lip-sync and camera layers added):
-- Started "Ethereal Day" CG music video pipeline: custom multi-threaded C renderer, XPS importer for meiko (214-bone skinned rig, face/lip/eyelid bones), audio analysis (143.5 BPM, vocal stem separation, formant-based viseme data). Sources in dev-resources/ethereal-day-claude (own subfolder; textures reused from dev-resources/ethereal-day), dev previews in visual-preview.
-
-v0.00.00.02.0 (Shiny Moon music video, 720p, ~4:01; dark-fantasy palace estate):
-- Delivered the "Shiny Moon" CG music video (outputs/Shiny Moon): dark-fantasy palace grounds (grove, viaduct bridge, fountain plaza, Gothic palace, candle-lit dining nave, balcony, rooftop terrace, distant citadels, moon and sunset progression), vocal-synced Meiko performance with prop interactions (rose, wand VFX, fan, wine, doors, curtains, candles). Renderer fixes: near-plane clipping streak bug, shadow acne; added point lights, volumetric shafts, sky blending. Sources in dev-resources/shiny-moon, previews in visual-preview.
-
----
-
-v0.00.00.03.0 (Lilium Abyss music video, 720p, ~4:01; dark-fantasy cliff palace at sunset):
-- Delivered the "Lilium Abyss" CG music video (outputs/Lilium Abyss): a single continuous estate — cliff garden with lily pond and stone bench, gothic bridge over the abyss, ivory palace with rose window and twin spires, candle-lit nave with a long table, roof terrace at sunset. Vocal-synced Meiko performance with rose, wand, paper fan, wine bottle/glass, magic-opened doors and curtains; 40+ shot camera direction; new sky suite, SSAO, detail shading and emissive flame/magic geometry. Sources in dev-resources/lilium-abyss, previews in visual-preview/lilium-abyss.
+- Multiples parallel projects for different video assets; none is finished yet.
 
 [The work guidelines are crucial; study them thoroughly before even considering starting any work or project-related reasoning.] **[工作指南至關重要；在考慮開始任何工作或專案相關推理之前，請先徹底研讀。]**
 
